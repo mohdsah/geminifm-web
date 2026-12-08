@@ -1,0 +1,7 @@
+wrangler.jsonc
+.assetsignore
+netlify.toml
+README.md
+.git
+node_modules
+.wrangler
