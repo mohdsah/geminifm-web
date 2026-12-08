@@ -1,0 +1,162 @@
+'use strict';
+/* ===== Pembantu asas (disalin ke setiap halaman) ===== */
+var API = 'https://geminifm.geminifmr.workers.dev'; // URL Worker Cloudflare anda
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var store = {
+  get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+// Bina elemen dengan selamat: teks pengguna guna textContent (tiada innerHTML).
+function h(tag, attrs) {
+  var el = document.createElement(tag);
+  var a = attrs || {};
+  Object.keys(a).forEach(function (k) {
+    var v = a[k];
+    if (v == null || v === false) return;
+    if (k === 'class') el.className = v;
+    else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else if (k === 'href' || k === 'src') { if (/^(https:|tel:|\/|#|\.\.?\/)/.test(v)) el.setAttribute(k, v); }
+    else el.setAttribute(k, v);
+  });
+  Array.prototype.slice.call(arguments, 2).forEach(function add(kid) {
+    if (Array.isArray(kid)) return kid.forEach(add);
+    if (kid == null || kid === false) return;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  });
+  return el;
+}
+function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+function note(kind, text) { return h('div', { class: 'msg ' + kind, role: kind === 'err' ? 'alert' : 'status' }, text); }
+function skeletons(n) { var f = document.createDocumentFragment(); for (var i = 0; i < (n || 3); i++) f.append(h('div', { class: 'skeleton' })); return f; }
+function toast(text) {
+  var t = h('div', { class: 'toast', role: 'status' }, text);
+  document.body.append(t);
+  setTimeout(function () { t.remove(); }, 3200);
+}
+
+var session = {
+  token: function () { return store.get('gm_token'); },
+  name: function () { return store.get('gm_name'); },
+  email: function () { return store.get('gm_email'); },
+  isIn: function () { return !!store.get('gm_token'); },
+  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); },
+  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); }
+};
+
+// Panggilan API. body === undefined -> GET; selainnya POST JSON.
+function api(path, body) {
+  var headers = {};
+  if (session.token()) headers.Authorization = 'Bearer ' + session.token();
+  var opt = { headers: headers };
+  if (body !== undefined) { opt.method = 'POST'; headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  return fetch(API + path, opt).catch(function () { throw new Error('Gagal menyambung. Semak sambungan internet anda.'); })
+    .then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.status === 401 && session.isIn() && path.indexOf('/auth/login') !== 0) { session.clear(); renderAccount(); }
+        if (!res.ok) throw new Error(data.error || 'Ralat pelayan (' + res.status + ')');
+        return data;
+      });
+    });
+}
+
+// Pengepala: butang akaun dan menu mudah alih.
+function renderAccount() {
+  var a = $('#accLink');
+  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') : 'Log masuk';
+}
+function initHeader() {
+  renderAccount();
+  var btn = $('#menuBtn'), nav = $('#mainNav');
+  if (btn && nav) btn.addEventListener('click', function () {
+    var open = nav.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  var pop = $('#popPlayer');
+  if (pop) pop.addEventListener('click', function (e) {
+    e.preventDefault();
+    window.open('/player/', 'gmplayer', 'width=420,height=640,menubar=no,toolbar=no,location=no');
+  });
+}
+
+// Pintu: ajak log masuk jika belum.
+function needLogin(what) {
+  return h('div', { class: 'card', style: 'text-align:center' },
+    h('p', { style: 'margin:0 0 14px' }, what + ' memerlukan akaun (percuma).'),
+    h('a', { class: 'btn', href: '/akaun/' }, 'Log masuk / Daftar'));
+}
+function field(label, input, id) { input.id = id; return [h('label', { for: id }, label), input]; }
+function ytId(u) {
+  try {
+    var x = new URL(u);
+    if (x.hostname === 'youtu.be') return x.pathname.slice(1, 12);
+    if (/(^|\.)youtube\.com$/.test(x.hostname)) {
+      if (x.searchParams.get('v')) return x.searchParams.get('v').slice(0, 11);
+      var m = x.pathname.match(/^\/(shorts|embed)\/([\w-]{11})/);
+      if (m) return m[2];
+    }
+  } catch (e) {}
+  return '';
+}
+
+/* ===== Khas halaman ini ===== */
+
+initHeader();
+var box = $('#box');
+var regMode = location.hash === '#daftar';
+
+function renderAuth() {
+  clear(box);
+  if (session.isIn()) return renderProfile();
+  var f = { name: h('input', { maxlength: 30, autocomplete: 'name' }), email: h('input', { type: 'email', autocomplete: 'email' }), pass: h('input', { type: 'password', autocomplete: regMode ? 'new-password' : 'current-password' }) };
+  var out = h('div');
+  var btn = h('button', { class: 'btn block', style: 'margin-top:22px', type: 'button' }, regMode ? 'Daftar akaun' : 'Log masuk');
+  function submit() {
+    btn.disabled = true; clear(out);
+    var p = regMode ? api('/auth/register', { name: f.name.value, email: f.email.value, password: f.pass.value })
+                    : api('/auth/login', { email: f.email.value, password: f.pass.value });
+    p.then(function (r) { session.save(r); renderAccount(); renderAuth(); })
+     .catch(function (e) { out.append(note('err', e.message)); btn.disabled = false; });
+  }
+  btn.addEventListener('click', submit);
+  f.pass.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+  var sw = h('a', { href: '#', onclick: function (e) { e.preventDefault(); regMode = !regMode; renderAuth(); } }, regMode ? 'Log masuk' : 'Daftar sekarang');
+  box.append(h('div', { class: 'card formcard' },
+    h('h2', {}, regMode ? 'Daftar akaun' : 'Log masuk'), h('p', { class: 'sub' }, 'Percuma. Akaun yang sama digunakan di app GeMiniFm.'),
+    regMode ? field('Nama paparan', f.name, 'a-name') : null, field('E-mel', f.email, 'a-email'),
+    field(regMode ? 'Kata laluan (minimum 8 aksara)' : 'Kata laluan', f.pass, 'a-pass'), btn, out,
+    h('p', { class: 'switch' }, regMode ? 'Sudah ada akaun? ' : 'Belum ada akaun? ', sw)));
+}
+
+function renderProfile() {
+  var name = h('input', { value: session.name(), maxlength: 30 });
+  var out = h('div'), mine = h('div', {}, skeletons(2));
+  var save = h('button', { class: 'btn', type: 'button' }, 'Simpan nama');
+  save.addEventListener('click', function () {
+    clear(out);
+    api('/auth/profile', { name: name.value }).then(function (r) { session.save(r); renderAccount(); out.append(note('ok', 'Disimpan.')); })
+      .catch(function (e) { out.append(note('err', e.message)); });
+  });
+  var logout = h('button', { class: 'btn ghost', type: 'button' }, 'Log keluar');
+  logout.addEventListener('click', function () { api('/auth/logout', {}).catch(function () {}).then(function () { session.clear(); renderAccount(); renderAuth(); }); });
+  var del = h('button', { class: 'btn danger', type: 'button' }, 'Padam akaun');
+  del.addEventListener('click', function () {
+    var pw = prompt('Padam akaun secara kekal? Masukkan kata laluan untuk mengesahkan.');
+    if (!pw) return;
+    api('/auth/delete', { password: pw }).then(function () { session.clear(); renderAccount(); renderAuth(); }).catch(function (e) { toast(e.message); });
+  });
+  box.append(h('div', { class: 'card formcard' }, h('h2', {}, 'Akaun saya'), h('p', { class: 'sub' }, session.email()),
+    field('Nama paparan', name, 'p-name'), h('div', { class: 'profile-actions' }, save, logout, del), out),
+    h('h2', { style: 'margin:32px 0 12px' }, 'Penghantaran saya'), mine);
+  api('/web/mine').then(function (d) {
+    clear(mine);
+    var label = { pending: 'Menunggu', approved: 'Diluluskan', rejected: 'Ditolak' };
+    var items = d.promos.map(function (p) { return ['Lagu', p.title, p.status]; }).concat(d.ads.map(function (a) { return ['Iklan', a.business + ' — ' + a.title, a.status]; }));
+    if (!items.length) { mine.append(h('div', { class: 'empty' }, 'Belum ada penghantaran.')); return; }
+    var ul = h('ul', { class: 'rows' });
+    items.forEach(function (r) { ul.append(h('li', { class: 'row' }, h('div', { class: 't' }, h('b', {}, r[1]), h('span', {}, r[0])), h('span', { class: 'badge ' + r[2] }, label[r[2]] || r[2]))); });
+    mine.append(ul);
+  }).catch(function (e) { clear(mine).append(note('err', e.message)); });
+}
+renderAuth();
