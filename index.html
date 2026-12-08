@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeMiniFm — Radio Online Borneo</title>
+<meta name="description" content="Dengar GeMiniFm secara langsung, undi carta lagu mingguan, kenali lagu baharu dan iklan bisnes tempatan.">
+<meta name="theme-color" content="#070e0b">
+<meta property="og:title" content="GeMiniFm — Radio Online Borneo">
+<meta property="og:description" content="Dengar GeMiniFm secara langsung, undi carta lagu mingguan, kenali lagu baharu dan iklan bisnes tempatan.">
+<meta property="og:image" content="/logo.jpg">
+<link rel="icon" href="/logo.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-head"><div class="wrap">
+  <a class="brand" href="/"><img src="/logo.jpg" alt="Logo GeMiniFm" width="40" height="40"><span>GeMiniFm<small>Radio Online Borneo</small></span></a>
+  <nav class="main-nav" id="mainNav" aria-label="Menu utama"><a href="/" class="on" aria-current="page">Utama</a><a href="/carta/">Carta</a><a href="/promo/">Lagu Baru</a><a href="/iklan/">Iklan</a></nav>
+  <div class="head-end">
+    <a class="btn sm line btn-listen" id="popPlayer" href="/player/">🎧 <span>Dengar langsung</span></a>
+    <a class="btn sm ghost" id="accLink" href="/akaun/">Log masuk</a>
+    <button class="menu-btn" id="menuBtn" aria-label="Buka menu" aria-expanded="false">☰</button>
+  </div>
+</div></header>
+<main>
+<section class="hero"><div class="wrap hero-grid">
+  <div>
+    <span class="eyebrow"><span class="live-dot"></span> Siaran langsung 24 jam</span>
+    <h1>Suara Borneo,<br><em>sentiasa bersama anda.</em></h1>
+    <p class="lead">Dengar GeMiniFm di mana sahaja. Undi lagu kegemaran dalam carta mingguan, kenali lagu baharu dan sokong bisnes tempatan.</p>
+    <div class="cta-row">
+      <button class="btn" id="heroPlay" type="button">▶ Mula dengar</button>
+      <a class="btn ghost" href="/carta/">🏆 Lihat carta</a>
+    </div>
+    <ul class="stats">
+      <li><b id="stListeners">–</b><span>Pendengar kini</span></li>
+      <li><b>24/7</b><span>Siaran AutoDJ</span></li>
+      <li><b>5</b><span>Undi seminggu</span></li>
+    </ul>
+  </div>
+  <div class="card player-card" aria-label="Pemain radio">
+    <div class="pc-top"><span class="badge"><span class="live-dot" style="display:inline-block;margin-right:6px"></span>LIVE</span><div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <img class="pc-art" src="/logo.jpg" alt="" width="220" height="220">
+    <div class="pc-title" id="npTitle">GeMiniFm</div>
+    <div class="pc-artist" id="npArtist">Tekan main untuk mendengar</div>
+    <div class="pc-ctrl">
+      <button class="pc-play" id="playBtn" type="button" aria-label="Main / jeda">▶</button>
+      <label class="sr" for="vol">Kelantangan</label>
+      <input id="vol" type="range" min="0" max="1" step="0.05" value="0.9">
+    </div>
+    <p class="pc-hint" id="pcHint">Strim siaran langsung. Buka pemain pop-up untuk terus mendengar sambil melayari halaman lain.</p>
+  </div>
+</div></section>
+
+<section class="section"><div class="wrap">
+  <div class="section-head"><div><span class="eyebrow">Carta</span><h2>Top 5 minggu ini</h2><p class="sub">Dipilih oleh pendengar GeMiniFm.</p></div><a class="btn ghost sm" href="/carta/">Semua carta →</a></div>
+  <div id="chartBox"></div>
+</div></section>
+
+<section class="section alt"><div class="wrap">
+  <div class="section-head"><div><span class="eyebrow">Lagu baru</span><h2>Baru di GeMiniFm</h2><p class="sub">Lagu baharu daripada artis tempatan.</p></div><a class="btn ghost sm" href="/promo/">Semua lagu →</a></div>
+  <div class="grid" id="promoBox"></div>
+</div></section>
+
+<section class="section"><div class="wrap">
+  <div class="section-head"><div><span class="eyebrow">Iklan</span><h2>Sokong bisnes tempatan</h2><p class="sub">Iklan daripada penaja kami.</p></div><a class="btn ghost sm" href="/iklan/">Semua iklan →</a></div>
+  <div class="grid" id="adBox"></div>
+</div></section>
+
+<section class="section"><div class="wrap">
+  <div class="cta-band card">
+    <div><h2>Ada lagu atau bisnes untuk dipromosikan?</h2><p class="sub">Daftar akaun percuma, hantar lagu atau iklan anda, dan ia dipaparkan selepas diluluskan.</p></div>
+    <div class="cta-row"><a class="btn" href="/promo/#hantar">Hantar lagu</a><a class="btn ghost" href="/iklan/#hantar">Pasang iklan</a></div>
+  </div>
+</div></section>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div><b style="color:var(--text)">GeMiniFm</b><br>Radio Online Borneo. Siaran 24 jam.</div>
+  <nav aria-label="Pautan pengaki"><a href="/">Utama</a><a href="/carta/">Carta</a><a href="/promo/">Lagu Baru</a><a href="/iklan/">Iklan</a><a href="/akaun/">Akaun</a></nav>
+  <div>© GeMiniFm</div>
+</div></footer>
+<script src="script.js"></script>
+</body>
+</html>
