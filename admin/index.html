@@ -17,17 +17,25 @@
 
 <main class="section"><div class="wrap" style="max-width:900px">
   <div class="card" id="login" style="max-width:440px;margin:40px auto">
-    <h2>Admin GeMiniFm</h2><p class="sub">Masukkan token DJ (sama dengan DJ_TOKEN pada Worker).</p>
-    <label for="tok">Token</label><input id="tok" type="password" autocomplete="off">
-    <button class="btn block" id="go" style="margin-top:18px" type="button">Masuk</button>
+    <h2>Admin GeMiniFm</h2><p class="sub">Log masuk dengan akaun admin.</p>
+    <form id="lf" novalidate>
+      <label for="em">E-mel</label><input id="em" type="email" autocomplete="username" required>
+      <label for="pw" style="margin-top:12px">Kata laluan</label><input id="pw" type="password" autocomplete="current-password" required>
+      <button class="btn block" id="go" style="margin-top:18px" type="submit">Masuk</button>
+    </form>
     <div id="lerr"></div>
   </div>
   <div id="panel" hidden>
-    <div class="section-head"><h1 style="font-size:30px">Kelulusan</h1><button class="btn ghost sm" id="out" type="button">Keluar</button></div>
+    <div class="section-head"><h1 style="font-size:30px">Panel Admin</h1><button class="btn ghost sm" id="out" type="button">Keluar</button></div>
     <div id="msg"></div>
+    <div id="stats" class="stats"></div>
+    <div class="acts" style="margin:18px 0 4px"><button class="btn danger sm" id="reset" type="button">Reset carta minggu ini</button></div>
     <h2 style="margin-top:24px">Lagu baru menunggu</h2><div id="pp" class="grid"></div>
     <h2 style="margin-top:36px">Iklan menunggu</h2><div id="pa" class="grid"></div>
     <h2 style="margin-top:36px">Sedang dipaparkan</h2><div id="live" class="grid"></div>
+    <h2 style="margin-top:36px">Pengguna</h2>
+    <div class="acts"><input id="uq" type="search" placeholder="Cari nama atau e-mel" style="width:min(100%,320px)"><button class="btn sm" id="us" type="button">Cari</button></div>
+    <div id="ul" class="grid" style="margin-top:14px"></div>
   </div>
 </div></main>
 

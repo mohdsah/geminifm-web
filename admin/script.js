@@ -102,18 +102,16 @@ function ytId(u) {
 
 /* ===== Khas halaman ini ===== */
 
-var KEY = 'gm_admin';
-function getTok() { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
 function call(path, body) {
-  var opt = { headers: { Authorization: 'Bearer ' + getTok() } };
-  if (body) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-  return fetch(API + path, opt).then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { if (!res.ok) throw new Error(d.error || 'Ralat ' + res.status); return d; }); });
+  var opt = { headers: { Authorization: 'Bearer ' + (session.token() || '') } };
+  if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  return fetch(API + path, opt).catch(function () { throw new Error('Gagal menyambung.'); }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { if (!res.ok) throw new Error(d.error || 'Ralat ' + res.status); return d; }); });
 }
 function show(kind, t) { clear($('#msg')).append(note(kind, t)); }
 function lk(u) { return u ? h('a', { class: 'lk', href: u, target: '_blank', rel: 'noopener noreferrer' }, u) : null; }
 function card(kind, it, lines, pending) {
   var days = h('input', { type: 'number', value: 30, min: 1, max: 365, 'aria-label': 'Hari tayangan' });
-  function act(a) { call('/admin/review', { kind: kind, id: it.id, action: a, days: +days.value }).then(function () { return load(); }).then(function () { show('ok', 'Selesai.'); }).catch(function (e) { show('err', e.message); }); }
+  function act(a) { call('/admin/review', { kind: kind, id: it.id, action: a, days: +days.value }).then(function () { return loadAll(); }).then(function () { show('ok', 'Selesai.'); }).catch(function (e) { show('err', e.message); }); }
   var row = h('div', { class: 'acts' });
   if (pending) row.append(h('button', { class: 'btn sm', type: 'button', onclick: function () { act('approve'); } }, 'Lulus'));
   if (pending && kind === 'ad') row.append(days, h('span', { class: 'sub' }, 'hari'));
@@ -121,7 +119,29 @@ function card(kind, it, lines, pending) {
   row.append(h('button', { class: 'btn danger sm', type: 'button', onclick: function () { if (confirm('Padam kekal?')) act('delete'); } }, 'Padam'));
   return h('div', { class: 'card' }, lines, row);
 }
-function load() {
+function loadStats() {
+  return call('/admin/stats').then(function (d) {
+    var box = clear($('#stats'));
+    [['Pengguna', d.users], ['Disekat', d.blocked], ['Undi minggu ini', d.votesWeek], ['Lagu menunggu', d.pendingPromos], ['Iklan menunggu', d.pendingAds], ['Muat naik 24j', d.uploadsToday]].forEach(function (x) {
+      box.append(h('div', { class: 'stat' }, h('b', {}, String(x[1])), h('span', {}, x[0])));
+    });
+  });
+}
+function loadUsers() {
+  return call('/admin/users?q=' + encodeURIComponent($('#uq').value.trim())).then(function (d) {
+    var ul = clear($('#ul'));
+    if (!d.items.length) ul.append(h('div', { class: 'empty' }, 'Tiada pengguna.'));
+    d.items.forEach(function (u) {
+      var row = h('div', { class: 'acts' });
+      if (u.admin) row.append(h('span', { class: 'badge approved' }, 'Admin'));
+      else row.append(h('button', { class: u.blocked ? 'btn sm' : 'btn danger sm', type: 'button', onclick: function () {
+        call('/admin/user', { id: u.id, action: u.blocked ? 'unblock' : 'block' }).then(function () { return Promise.all([loadUsers(), loadStats()]); }).catch(function (e) { show('err', e.message); });
+      } }, u.blocked ? 'Nyahsekat' : 'Sekat'));
+      ul.append(h('div', { class: 'card' }, h('h3', {}, u.name + (u.blocked ? ' (disekat)' : '')), h('div', { class: 'meta' }, u.email + ' · daftar ' + new Date(u.at).toLocaleDateString('ms-MY')), row));
+    });
+  });
+}
+function loadQueue() {
   return call('/admin/pending').then(function (d) {
     var pp = clear($('#pp')), pa = clear($('#pa')), lv = clear($('#live'));
     if (!d.promos.length) pp.append(h('div', { class: 'empty' }, 'Tiada.'));
@@ -135,10 +155,22 @@ function load() {
     });
   });
 }
+function loadAll() { return Promise.all([loadStats(), loadQueue(), loadUsers()]); }
 function enter() {
-  load().then(function () { $('#login').hidden = true; $('#panel').hidden = false; })
-    .catch(function (e) { try { sessionStorage.removeItem(KEY); } catch (x) {} clear($('#lerr')).append(note('err', e.message)); });
+  return loadAll().then(function () { $('#login').hidden = true; $('#panel').hidden = false; })
+    .catch(function (e) { clear($('#lerr')).append(note('err', e.message)); });
 }
-$('#go').addEventListener('click', function () { try { sessionStorage.setItem(KEY, $('#tok').value.trim()); } catch (e) {} enter(); });
-$('#out').addEventListener('click', function () { try { sessionStorage.removeItem(KEY); } catch (e) {} location.reload(); });
-if (getTok()) enter();
+$('#lf').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  clear($('#lerr'));
+  api('/auth/login', { email: $('#em').value.trim(), password: $('#pw').value })
+    .then(function (r) { session.save(r); renderAccount(); return enter(); })
+    .catch(function (e) { clear($('#lerr')).append(note('err', e.message)); });
+});
+$('#out').addEventListener('click', function () { api('/auth/logout', {}).catch(function () {}).then(function () { session.clear(); location.reload(); }); });
+$('#us').addEventListener('click', function () { loadUsers().catch(function (e) { show('err', e.message); }); });
+$('#reset').addEventListener('click', function () {
+  if (!confirm('Padam SEMUA undian minggu ini? Tidak boleh dibatalkan.')) return;
+  call('/admin/chart-reset', {}).then(function () { return loadStats(); }).then(function () { show('ok', 'Carta minggu ini telah direset.'); }).catch(function (e) { show('err', e.message); });
+});
+if (session.isIn()) enter();
