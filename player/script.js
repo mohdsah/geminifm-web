@@ -1,0 +1,122 @@
+'use strict';
+/* ===== Pembantu asas (disalin ke setiap halaman) ===== */
+var API = 'https://geminifm.geminifmr.workers.dev'; // URL Worker Cloudflare anda
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var store = {
+  get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+// Bina elemen dengan selamat: teks pengguna guna textContent (tiada innerHTML).
+function h(tag, attrs) {
+  var el = document.createElement(tag);
+  var a = attrs || {};
+  Object.keys(a).forEach(function (k) {
+    var v = a[k];
+    if (v == null || v === false) return;
+    if (k === 'class') el.className = v;
+    else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else if (k === 'href' || k === 'src') { if (/^(https:|tel:|\/|#|\.\.?\/)/.test(v)) el.setAttribute(k, v); }
+    else el.setAttribute(k, v);
+  });
+  Array.prototype.slice.call(arguments, 2).forEach(function add(kid) {
+    if (Array.isArray(kid)) return kid.forEach(add);
+    if (kid == null || kid === false) return;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  });
+  return el;
+}
+function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+function note(kind, text) { return h('div', { class: 'msg ' + kind, role: kind === 'err' ? 'alert' : 'status' }, text); }
+function skeletons(n) { var f = document.createDocumentFragment(); for (var i = 0; i < (n || 3); i++) f.append(h('div', { class: 'skeleton' })); return f; }
+function toast(text) {
+  var t = h('div', { class: 'toast', role: 'status' }, text);
+  document.body.append(t);
+  setTimeout(function () { t.remove(); }, 3200);
+}
+
+var session = {
+  token: function () { return store.get('gm_token'); },
+  name: function () { return store.get('gm_name'); },
+  email: function () { return store.get('gm_email'); },
+  isIn: function () { return !!store.get('gm_token'); },
+  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); },
+  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); }
+};
+
+// Panggilan API. body === undefined -> GET; selainnya POST JSON.
+function api(path, body) {
+  var headers = {};
+  if (session.token()) headers.Authorization = 'Bearer ' + session.token();
+  var opt = { headers: headers };
+  if (body !== undefined) { opt.method = 'POST'; headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  return fetch(API + path, opt).catch(function () { throw new Error('Gagal menyambung. Semak sambungan internet anda.'); })
+    .then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.status === 401 && session.isIn() && path.indexOf('/auth/login') !== 0) { session.clear(); renderAccount(); }
+        if (!res.ok) throw new Error(data.error || 'Ralat pelayan (' + res.status + ')');
+        return data;
+      });
+    });
+}
+
+// Pengepala: butang akaun dan menu mudah alih.
+function renderAccount() {
+  var a = $('#accLink');
+  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') : 'Log masuk';
+}
+function initHeader() {
+  renderAccount();
+  var btn = $('#menuBtn'), nav = $('#mainNav');
+  if (btn && nav) btn.addEventListener('click', function () {
+    var open = nav.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  var pop = $('#popPlayer');
+  if (pop) pop.addEventListener('click', function (e) {
+    e.preventDefault();
+    window.open('/player/', 'gmplayer', 'width=420,height=640,menubar=no,toolbar=no,location=no');
+  });
+}
+
+// Pintu: ajak log masuk jika belum.
+function needLogin(what) {
+  return h('div', { class: 'card', style: 'text-align:center' },
+    h('p', { style: 'margin:0 0 14px' }, what + ' memerlukan akaun (percuma).'),
+    h('a', { class: 'btn', href: '/akaun/' }, 'Log masuk / Daftar'));
+}
+function field(label, input, id) { input.id = id; return [h('label', { for: id }, label), input]; }
+function ytId(u) {
+  try {
+    var x = new URL(u);
+    if (x.hostname === 'youtu.be') return x.pathname.slice(1, 12);
+    if (/(^|\.)youtube\.com$/.test(x.hostname)) {
+      if (x.searchParams.get('v')) return x.searchParams.get('v').slice(0, 11);
+      var m = x.pathname.match(/^\/(shorts|embed)\/([\w-]{11})/);
+      if (m) return m[2];
+    }
+  } catch (e) {}
+  return '';
+}
+
+/* ===== Khas halaman ini ===== */
+
+var audio = new Audio(); audio.preload = 'none'; audio.volume = 0.9;
+var playing = false, playBtn = $('#playBtn'), bars = $('#bars');
+function setPlaying(p) { playing = p; playBtn.textContent = p ? '❚❚' : '▶'; bars.classList.toggle('on', p); }
+playBtn.addEventListener('click', function () {
+  if (playing) { audio.pause(); audio.removeAttribute('src'); audio.load(); setPlaying(false); return; }
+  audio.src = API + '/stream?t=' + Date.now();
+  audio.play().then(function () { setPlaying(true); }).catch(function () { setPlaying(false); $('#hint').textContent = 'Tidak dapat memainkan strim. Cuba lagi.'; });
+});
+audio.addEventListener('error', function () { if (audio.getAttribute('src')) { setPlaying(false); $('#hint').textContent = 'Strim terputus. Tekan main semula.'; } });
+$('#vol').addEventListener('input', function (e) { audio.volume = +e.target.value; });
+function pollNow() {
+  fetch(API + '/nowplaying').then(function (r) { return r.json(); }).then(function (n) {
+    $('#npTitle').textContent = n.title || 'GeMiniFm';
+    $('#npArtist').textContent = n.artist || (playing ? 'Siaran langsung' : 'Tekan main untuk mendengar');
+    document.title = (playing && n.title ? n.title + ' — ' : '') + 'GeMiniFm';
+  }).catch(function () {});
+}
+pollNow(); setInterval(pollNow, 15000);
