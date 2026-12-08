@@ -41,8 +41,9 @@ var session = {
   name: function () { return store.get('gm_name'); },
   email: function () { return store.get('gm_email'); },
   isIn: function () { return !!store.get('gm_token'); },
-  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); },
-  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); }
+  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); store.set('gm_tag', r.user.tag || ''); },
+  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); store.del('gm_tag'); },
+  tag: function () { return store.get('gm_tag') || ''; }
 };
 
 // Panggilan API. body === undefined -> GET; selainnya POST JSON.
@@ -64,7 +65,7 @@ function api(path, body) {
 // Pengepala: butang akaun dan menu mudah alih.
 function renderAccount() {
   var a = $('#accLink');
-  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') : 'Log masuk';
+  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') + (session.tag() ? ' · ' + session.tag() : '') : 'Log masuk';
 }
 function initHeader() {
   renderAccount();
@@ -103,71 +104,52 @@ function ytId(u) {
 /* ===== Khas halaman ini ===== */
 
 initHeader();
-var week = 'current';
-var searchTimer = 0;
-
-function voteBtn(it, voted, canVote) {
-  if (!canVote || !session.isIn()) return null;
-  var b = h('button', { class: 'btn sm ' + (voted ? 'ghost' : ''), type: 'button' }, voted ? 'Tarik balik' : '👍 Undi');
+var D = null, tick = 0;
+function left(ms) {
+  var s = Math.max(0, Math.round(ms / 1000)), hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60);
+  return hh + ' j ' + (mm < 10 ? '0' : '') + mm + ' min';
+}
+function days(ms) { var d = Math.floor(ms / 86400000), hh = Math.floor(ms % 86400000 / 3600000); return d + ' hari ' + hh + ' jam'; }
+function status() {
+  if (!D) return;
+  var el = $('#vstate'), now = Date.now();
+  if (!session.isIn()) { el.textContent = 'Log masuk untuk mengundi'; }
+  else if (D.nextVoteAt > now) { el.textContent = '⏳ Undi seterusnya dalam ' + left(D.nextVoteAt - now); }
+  else { el.textContent = '✅ Anda boleh mengundi sekarang'; }
+  $('#elim').textContent = '✂️ Penyingkiran seterusnya: ' + days(D.nextElimination - now);
+}
+function medal(rank) { return rank <= 3 ? h('div', { class: 'rank medal m' + rank, title: 'No. ' + rank }, ['🥇', '🥈', '🥉'][rank - 1]) : h('div', { class: 'rank' }, rank); }
+function voteBtn(it) {
+  if (!session.isIn()) return h('a', { class: 'btn sm', href: '/akaun/' }, 'Log masuk');
+  var b = h('button', { class: 'btn sm', type: 'button' }, '👍 Undi');
+  if (D.nextVoteAt > Date.now()) { b.disabled = true; b.className = 'btn sm ghost'; b.textContent = D.myLastSong === it.id ? '✓ Undian anda' : 'Undi'; }
   b.addEventListener('click', function () {
     b.disabled = true;
-    api('/web/vote', { ref: it.ref, remove: voted }).then(load).catch(function (e) { b.disabled = false; toast(e.message); });
+    api('/web/vote', { song: it.id }).then(function () { toast('Undi direkod. Terima kasih!'); load(); }).catch(function (e) { toast(e.message); load(); });
   });
   return b;
 }
-
 function load() {
-  var rows = clear($('#chartRows')), pod = clear($('#podium'));
-  rows.append(skeletons(4));
-  $('#tabCur').className = 'btn sm' + (week === 'current' ? '' : ' ghost');
-  $('#tabPrev').className = 'btn sm' + (week === 'previous' ? '' : ' ghost');
-  $('#voteArea').hidden = week !== 'current';
-  api('/web/chart?week=' + week).then(function (d) {
-    var mine = d.mine || [];
-    var canVote = week === 'current';
-    var lb = $('#leftBadge');
-    lb.hidden = !(session.isIn() && canVote);
-    lb.textContent = 'Baki undian anda: ' + (d.votesLeft == null ? 0 : d.votesLeft);
-    clear(rows);
-    if (!d.items.length) { rows.append(h('li', { class: 'empty' }, 'Belum ada undian. Jadilah yang pertama!')); }
-    d.items.forEach(function (it, i) {
-      var voted = mine.indexOf(it.ref) >= 0;
-      if (i < 3) {
-        pod.append(h('div', { class: 'card pod p' + (i + 1) }, h('div', { class: 'n' }, i + 1),
-          h('div', { style: 'min-width:0;flex:1' }, h('b', {}, it.title), h('span', {}, it.artist || '')),
-          h('div', { class: 'v' }, it.votes + ' undi'), voteBtn(it, voted, canVote)));
-      } else {
-        rows.append(h('li', { class: 'row' }, h('div', { class: 'rank' }, i + 1),
-          h('div', { class: 't' }, h('b', {}, it.title), h('span', {}, it.artist || '')),
-          h('div', { class: 'votes' }, it.votes + ' undi'), voteBtn(it, voted, canVote)));
-      }
+  var rows = clear($('#chartRows'));
+  rows.append(skeletons(5));
+  api('/web/chart').then(function (d) {
+    D = d; clear(rows);
+    if (!d.items.length) rows.append(h('li', { class: 'empty' }, 'Carta belum dikemas kini oleh admin.'));
+    d.items.forEach(function (it) {
+      var last = d.items.length > 2 && it.rank === d.items.length;
+      var cover = it.cover ? h('img', { class: 'cov', src: it.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null;
+      var listen = it.link ? h('a', { class: 'btn ghost sm', href: it.link, target: '_blank', rel: 'noopener noreferrer' }, '▶ Dengar') : null;
+      rows.append(h('li', { class: 'row r' + it.rank + (last ? ' low' : '') }, medal(it.rank), cover,
+        h('div', { class: 't' }, h('b', {}, it.title), h('span', {}, it.artist || ''), last ? h('span', { class: 'danger-tag' }, 'Paling sedikit undi, terancam') : null),
+        h('div', { class: 'ops' }, h('div', { class: 'votes' }, it.votes + ' undi'), listen, voteBtn(it))));
     });
-    renderSearch(mine);
+    var g = clear($('#gone'));
+    if (!d.eliminated.length) g.append(h('li', { class: 'empty' }, 'Belum ada lagu disingkirkan.'));
+    d.eliminated.forEach(function (s) {
+      g.append(h('li', { class: 'row' }, h('div', { class: 'rank' }, '✂️'), h('div', { class: 't' }, h('b', {}, s.title), h('span', {}, (s.artist || '') + ' · ' + s.week)), h('div', { class: 'votes' }, s.votes + ' undi')));
+    });
+    status();
   }).catch(function (e) { clear(rows).append(note('err', e.message)); });
 }
-
-function renderSearch(mine) {
-  var box = $('#searchBox');
-  if (!session.isIn()) { clear(box).append(needLogin('Mengundi')); return; }
-  if (!$('#q')) {
-    clear(box).append(h('input', { id: 'q', type: 'search', placeholder: 'Taip tajuk atau artis…', 'aria-label': 'Cari lagu' }), h('ul', { class: 'rows', id: 'results', style: 'margin-top:12px' }));
-    $('#q').addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { runSearch(window.__mine || []); }, 300); });
-  }
-  window.__mine = mine;
-  runSearch(mine);
-}
-function runSearch(mine) {
-  var res = $('#results'); if (!res) return;
-  api('/web/songs?q=' + encodeURIComponent($('#q').value.trim())).then(function (r) {
-    clear(res);
-    if (!r.items.length) res.append(h('li', { class: 'empty' }, 'Tiada lagu dijumpai.'));
-    r.items.forEach(function (it) {
-      res.append(h('li', { class: 'row' }, h('div', { class: 't' }, h('b', {}, it.title), h('span', {}, (it.artist || '') + (it.kind === 'promo' ? ' · Lagu baru' : ''))),
-        voteBtn(it, mine.indexOf(it.ref) >= 0, true)));
-    });
-  }).catch(function (e) { clear(res).append(note('err', e.message)); });
-}
-
-$('#tabCur').addEventListener('click', function () { week = 'current'; load(); });
-$('#tabPrev').addEventListener('click', function () { week = 'previous'; load(); });
+setInterval(status, 30000);
 load();

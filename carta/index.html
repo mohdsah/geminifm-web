@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Carta Lagu Mingguan — GeMiniFm</title>
-<meta name="description" content="Undi lagu kegemaran anda dan lihat carta lagu mingguan GeMiniFm.">
+<title>Carta Lagu — GeMiniFm</title>
+<meta name="description" content="Undi lagu kegemaran anda dalam carta 10 lagu GeMiniFm.">
 <meta name="theme-color" content="#070e0b">
-<meta property="og:title" content="Carta Lagu Mingguan — GeMiniFm">
-<meta property="og:description" content="Undi lagu kegemaran anda dan lihat carta lagu mingguan GeMiniFm.">
+<meta property="og:title" content="Carta Lagu — GeMiniFm">
+<meta property="og:description" content="Undi lagu kegemaran anda dalam carta 10 lagu GeMiniFm.">
 <meta property="og:image" content="/logo.jpg">
 <link rel="icon" href="/logo.jpg">
 <link rel="stylesheet" href="style.css">
@@ -24,16 +24,13 @@
 </div></header>
 <main class="section"><div class="wrap">
   <span class="eyebrow">Carta lagu</span>
-  <h1>Carta Mingguan GeMiniFm</h1>
-  <p class="lead">Setiap pendengar berdaftar boleh mengundi sehingga 5 lagu seminggu. Carta bermula semula setiap Isnin.</p>
-  <div class="tabs" role="tablist"><button class="btn sm" id="tabCur" role="tab" type="button">Minggu ini</button><button class="btn sm ghost" id="tabPrev" role="tab" type="button">Minggu lepas</button><span class="badge" id="leftBadge" hidden></span></div>
-  <div id="podium" class="podium"></div>
-  <ol id="chartRows" class="rows"></ol>
-  <div id="voteArea" style="margin-top:40px">
-    <h2>Cari lagu untuk diundi</h2>
-    <p class="sub" style="margin-bottom:14px">Lagu dalam senarai AutoDJ dan lagu baharu yang diluluskan.</p>
-    <div id="searchBox"></div>
-  </div>
+  <h1>Carta GeMiniFm</h1>
+  <p class="lead">10 lagu pilihan admin. Setiap ahli boleh mengundi <b>sekali setiap 12 jam</b>. Setiap Isnin, lagu dengan undi paling sedikit disingkirkan.</p>
+  <div class="infobar"><div class="chip" id="vstate">Memuatkan…</div><div class="chip" id="elim"></div></div>
+  <ol id="chartRows" class="rows chart"></ol>
+  <h2 style="margin-top:44px">Telah disingkirkan</h2>
+  <p class="sub" style="margin-bottom:14px">Lagu yang keluar dari carta, satu demi satu setiap minggu.</p>
+  <ul id="gone" class="rows"></ul>
 </div></main>
 <footer class="site-foot"><div class="wrap">
   <div><b style="color:var(--text)">GeMiniFm</b><br>Radio Online Borneo. Siaran 24 jam.</div>

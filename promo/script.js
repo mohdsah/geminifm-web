@@ -41,8 +41,9 @@ var session = {
   name: function () { return store.get('gm_name'); },
   email: function () { return store.get('gm_email'); },
   isIn: function () { return !!store.get('gm_token'); },
-  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); },
-  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); }
+  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); store.set('gm_tag', r.user.tag || ''); },
+  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); store.del('gm_tag'); },
+  tag: function () { return store.get('gm_tag') || ''; }
 };
 
 // Panggilan API. body === undefined -> GET; selainnya POST JSON.
@@ -64,7 +65,7 @@ function api(path, body) {
 // Pengepala: butang akaun dan menu mudah alih.
 function renderAccount() {
   var a = $('#accLink');
-  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') : 'Log masuk';
+  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') + (session.tag() ? ' · ' + session.tag() : '') : 'Log masuk';
 }
 function initHeader() {
   renderAccount();

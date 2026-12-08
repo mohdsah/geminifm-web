@@ -38,6 +38,8 @@ img{max-width:100%}
   .main-nav.open{display:flex}.main-nav a{padding:13px 14px}
   .brand small{display:none}.head-end .btn-listen span{display:none}
 }
+@media(max-width:520px){.head-end .btn-listen{display:none}.head-end{gap:8px}.head-end .btn{padding:10px 14px;font-size:14px;max-width:170px;overflow:hidden;text-overflow:ellipsis}.brand{font-size:17px;min-width:0}}
+html,body{overflow-x:hidden}
 
 /* Butang */
 .btn{white-space:nowrap;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;background:var(--brand);color:var(--brand-ink);font:700 15px/1 var(--font);padding:13px 22px;min-height:46px;cursor:pointer;transition:transform .12s,filter .12s,background .12s}
@@ -97,7 +99,7 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 
 audio{width:100%;margin-top:8px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
-.acts input{width:84px;min-height:38px;padding:6px 10px}
+.acts input{width:84px;max-width:100%;min-height:38px;padding:6px 10px}
 .biz{color:var(--brand);font-size:13px;font-weight:700}
 .meta{color:var(--faint);font-size:13px;margin-top:8px;word-break:break-word}
 .lk{display:block;font-size:13px;word-break:break-all;margin-top:4px}

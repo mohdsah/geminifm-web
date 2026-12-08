@@ -41,8 +41,9 @@ var session = {
   name: function () { return store.get('gm_name'); },
   email: function () { return store.get('gm_email'); },
   isIn: function () { return !!store.get('gm_token'); },
-  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); },
-  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); }
+  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); store.set('gm_tag', r.user.tag || ''); },
+  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); store.del('gm_tag'); },
+  tag: function () { return store.get('gm_tag') || ''; }
 };
 
 // Panggilan API. body === undefined -> GET; selainnya POST JSON.
@@ -64,7 +65,7 @@ function api(path, body) {
 // Pengepala: butang akaun dan menu mudah alih.
 function renderAccount() {
   var a = $('#accLink');
-  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') : 'Log masuk';
+  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') + (session.tag() ? ' · ' + session.tag() : '') : 'Log masuk';
 }
 function initHeader() {
   renderAccount();
@@ -142,10 +143,10 @@ pollNow(); setInterval(pollNow, 15000);
 // ---- Carta Top 5 ----
 api('/web/chart').then(function (d) {
   var box = $('#chartBox'); clear(box);
-  if (!d.items.length) { box.append(h('div', { class: 'empty' }, 'Belum ada undian minggu ini. Jadilah yang pertama mengundi!')); return; }
+  if (!d.items.length) { box.append(h('div', { class: 'empty' }, 'Carta belum dikemas kini.')); return; }
   var ul = h('ol', { class: 'rows', style: 'list-style:none' });
   d.items.slice(0, 5).forEach(function (it, i) {
-    ul.append(h('li', { class: 'row' }, h('div', { class: 'rank' }, i + 1),
+    ul.append(h('li', { class: 'row' }, h('div', { class: 'rank' }, ['🥇', '🥈', '🥉'][i] || i + 1),
       h('div', { class: 't' }, h('b', {}, it.title), h('span', {}, it.artist || '')), h('div', { class: 'votes' }, it.votes + ' undi')));
   });
   box.append(ul);

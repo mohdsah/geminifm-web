@@ -41,8 +41,9 @@ var session = {
   name: function () { return store.get('gm_name'); },
   email: function () { return store.get('gm_email'); },
   isIn: function () { return !!store.get('gm_token'); },
-  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); },
-  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); }
+  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); store.set('gm_tag', r.user.tag || ''); },
+  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); store.del('gm_tag'); },
+  tag: function () { return store.get('gm_tag') || ''; }
 };
 
 // Panggilan API. body === undefined -> GET; selainnya POST JSON.
@@ -64,7 +65,7 @@ function api(path, body) {
 // Pengepala: butang akaun dan menu mudah alih.
 function renderAccount() {
   var a = $('#accLink');
-  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') : 'Log masuk';
+  if (a) a.textContent = session.isIn() ? '👤 ' + (session.name() || 'Akaun') + (session.tag() ? ' · ' + session.tag() : '') : 'Log masuk';
 }
 function initHeader() {
   renderAccount();
@@ -146,7 +147,13 @@ function renderProfile() {
     if (!pw) return;
     api('/auth/delete', { password: pw }).then(function () { session.clear(); renderAccount(); renderAuth(); }).catch(function (e) { toast(e.message); });
   });
-  box.append(h('div', { class: 'card formcard' }, h('h2', {}, 'Akaun saya'), h('p', { class: 'sub' }, session.email()),
+  var tag = session.tag();
+  var head = h('div', { class: 'pcard-head' }, h('div', { class: 'avatar' }, (session.name() || '?').charAt(0).toUpperCase()),
+    h('div', {}, h('div', { class: 'pname' }, session.name()), h('span', { class: 'tag ' + (tag === 'ADMIN' ? 'tadmin' : tag === 'DJ' ? 'tdj' : '') }, tag || 'GMF')));
+  var info = h('p', { class: 'sub', id: 'pinfo' }, session.email());
+  api('/auth/me').then(function (r) { session.save(r); renderAccount(); info.textContent = r.user.email + ' · ' + (r.user.role === 'admin' ? 'Admin' : r.user.role === 'dj' ? 'DJ' : 'Ahli') + ' · ahli sejak ' + new Date(r.user.joined).toLocaleDateString('ms-MY'); $('.pname').textContent = r.user.name; $('.tag').textContent = r.user.tag; }).catch(function () {});
+  box.append(h('div', { class: 'card formcard' }, h('h2', {}, 'Profil saya'), head, info,
+    h('p', { class: 'hint' }, 'Nombor ahli (' + (tag || '') + ') ditetapkan semasa pendaftaran dan tidak boleh ditukar. Hanya nama paparan boleh diubah.'),
     field('Nama paparan', name, 'p-name'), h('div', { class: 'profile-actions' }, save, logout, del), out),
     h('h2', { style: 'margin:32px 0 12px' }, 'Penghantaran saya'), mine);
   api('/web/mine').then(function (d) {
