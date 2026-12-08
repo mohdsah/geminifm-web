@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin — GeMiniFm</title>
+<meta name="description" content="Panel kelulusan.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#070e0b">
+<meta property="og:title" content="Admin — GeMiniFm">
+<meta property="og:description" content="Panel kelulusan.">
+<meta property="og:image" content="/logo.jpg">
+<link rel="icon" href="/logo.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main class="section"><div class="wrap" style="max-width:900px">
+  <div class="card" id="login" style="max-width:440px;margin:40px auto">
+    <h2>Admin GeMiniFm</h2><p class="sub">Masukkan token DJ (sama dengan DJ_TOKEN pada Worker).</p>
+    <label for="tok">Token</label><input id="tok" type="password" autocomplete="off">
+    <button class="btn block" id="go" style="margin-top:18px" type="button">Masuk</button>
+    <div id="lerr"></div>
+  </div>
+  <div id="panel" hidden>
+    <div class="section-head"><h1 style="font-size:30px">Kelulusan</h1><button class="btn ghost sm" id="out" type="button">Keluar</button></div>
+    <div id="msg"></div>
+    <h2 style="margin-top:24px">Lagu baru menunggu</h2><div id="pp" class="grid"></div>
+    <h2 style="margin-top:36px">Iklan menunggu</h2><div id="pa" class="grid"></div>
+    <h2 style="margin-top:36px">Sedang dipaparkan</h2><div id="live" class="grid"></div>
+  </div>
+</div></main>
+
+<script src="script.js"></script>
+</body>
+</html>
