@@ -99,6 +99,7 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 .pcard img.cover{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
 .ph{aspect-ratio:16/9;display:grid;place-items:center;font-size:42px;background:linear-gradient(135deg,var(--surface3),var(--bg2))}
 .embed{aspect-ratio:16/9;width:100%;border:0;background:#000;display:block}
+.embed.tt{aspect-ratio:auto;height:560px;background:#fff}
 .biz{color:var(--brand);font-size:13px;font-weight:700;letter-spacing:.02em}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:10px}
 .form-card{max-width:640px;margin:0 auto}

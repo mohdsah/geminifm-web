@@ -122,45 +122,49 @@ function pickFile(accept, maxMb) {
 }
 
 initHeader();
+function tiktokId(u) {
+  try { var x = new URL(u); if (/(^|\.)tiktok\.com$/.test(x.hostname)) { var m = x.pathname.match(/\/video\/(\d{8,25})/); if (m) return m[1]; } } catch (e) {}
+  return '';
+}
 var list = $('#list');
 list.append(skeletons(3));
 api('/web/promos').then(function (d) {
   clear(list);
   if (!d.items.length) { list.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, 'Belum ada lagu baharu. Hantar lagu anda yang pertama!')); return; }
   d.items.forEach(function (p) {
-    var id = ytId(p.link);
+    var id = ytId(p.link), tt = tiktokId(p.link);
     var media = id
       ? h('iframe', { class: 'embed', src: 'https://www.youtube-nocookie.com/embed/' + id, allow: 'encrypted-media', loading: 'lazy', title: p.title, referrerpolicy: 'no-referrer' })
+      : tt ? h('iframe', { class: 'embed tt', src: 'https://www.tiktok.com/embed/v2/' + tt, allow: 'encrypted-media', loading: 'lazy', title: p.title })
       : (p.cover ? h('img', { class: 'cover', src: p.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('div', { class: 'ph' }, '🎵'));
     list.append(h('article', { class: 'card pcard' }, media,
       h('div', { class: 'body' }, h('h3', {}, p.title), h('p', { class: 'sub' }, p.artist || ''), p.note ? h('p', {}, p.note) : null,
         p.audio ? h('audio', { controls: '', preload: 'none', src: p.audio }) : null,
-        (id || p.audio) ? null : h('div', { class: 'actions' }, h('a', { class: 'btn sm', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, '▶ Dengar')))));
+        (id || tt || p.audio) ? null : h('div', { class: 'actions' }, h('a', { class: 'btn sm', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, '▶ Dengar / tonton')))));
   });
 }).catch(function (e) { clear(list).append(note('err', e.message)); });
 
 function promoForm() {
-  var f = { title: h('input', { maxlength: 80 }), artist: h('input', { maxlength: 60 }), link: h('input', { type: 'url', placeholder: 'https://youtu.be/… (pilihan jika ada MP3)' }), note: h('textarea', { maxlength: 300 }) };
-  var mp3 = pickFile('audio/mpeg,.mp3', 10), cover = pickFile('image/jpeg,image/png,image/webp', 3);
+  var f = { title: h('input', { maxlength: 80 }), artist: h('input', { maxlength: 60 }), link: h('input', { type: 'url', placeholder: 'https://www.tiktok.com/… atau https://youtu.be/…' }), note: h('textarea', { maxlength: 300 }) };
+  var cover = pickFile('image/jpeg,image/png,image/webp', 3);
   var out = h('div');
   var btn = h('button', { class: 'btn block', style: 'margin-top:20px', type: 'button' }, 'Hantar untuk kelulusan');
   function status(t) { clear(out).append(note('ok', t)); }
   btn.addEventListener('click', function () {
     btn.disabled = true; clear(out);
-    var data = { title: f.title.value, artist: f.artist.value, link: f.link.value, note: f.note.value, audio: '', cover: '' };
+    var data = { title: f.title.value, artist: f.artist.value, link: f.link.value.trim(), note: f.note.value, cover: '' };
+    if (!/^https:\/\//i.test(data.link)) { clear(out).append(note('err', 'Letak pautan lagu bermula dengan https://, contohnya YouTube, TikTok atau Facebook.')); btn.disabled = false; return; }
     var chain = Promise.resolve();
-    if (mp3.files[0]) chain = chain.then(function () { status('Memuat naik MP3…'); return uploadFile('audio', mp3.files[0]).then(function (u) { data.audio = u; }); });
     if (cover.files[0]) chain = chain.then(function () { status('Memuat naik gambar…'); return uploadFile('cover', cover.files[0]).then(function (u) { data.cover = u; }); });
     chain.then(function () { return api('/web/promos', data); })
-      .then(function (r) { clear(out).append(note('ok', r.message)); Object.keys(f).forEach(function (k) { f[k].value = ''; }); mp3.value = ''; cover.value = ''; })
+      .then(function (r) { clear(out).append(note('ok', r.message)); Object.keys(f).forEach(function (k) { f[k].value = ''; }); cover.value = ''; })
       .catch(function (e) { clear(out).append(note('err', e.message)); })
       .then(function () { btn.disabled = false; });
   });
   return h('div', { class: 'card form-card' },
     h('div', { class: 'two' }, h('div', {}, field('Tajuk lagu', f.title, 'f-title')), h('div', {}, field('Artis', f.artist, 'f-artist'))),
-    field('Fail lagu MP3 (maksimum 10 MB)', mp3, 'f-mp3'),
-    field('Gambar sampul (JPG/PNG/WebP, maksimum 3 MB)', cover, 'f-cover'),
-    field('Atau pautan lagu (YouTube, Spotify, SoundCloud)', f.link, 'f-link'),
+    field('Pautan lagu (YouTube, TikTok, Facebook, Instagram, Spotify, SoundCloud…)', f.link, 'f-link'),
+    field('Gambar sampul (pilihan, JPG/PNG/WebP, maksimum 3 MB)', cover, 'f-cover'),
     field('Nota ringkas', f.note, 'f-note'), btn, out);
 }
 $('#formBox').append(session.isIn() ? promoForm() : needLogin('Menghantar lagu'));
