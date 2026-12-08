@@ -87,6 +87,36 @@ function needLogin(what) {
     h('p', { style: 'margin:0 0 14px' }, what + ' memerlukan akaun (percuma).'),
     h('a', { class: 'btn', href: '/akaun/' }, 'Log masuk / Daftar'));
 }
+var _st = null;
+function getSettings() { return _st || (_st = api('/web/settings')); }
+function money(st, v) { return v > 0 ? st.currency + ' ' + Number(v).toFixed(2) : 'Percuma'; }
+function planField(kind) {
+  var sel = h('select', {});
+  getSettings().then(function (st) {
+    st.plans[kind].forEach(function (p) { sel.append(h('option', { value: p.days }, p.days + ' hari: ' + money(st, p.price))); });
+  }).catch(function () { sel.append(h('option', { value: '' }, 'Gagal memuatkan pakej')); });
+  return { el: field('Pakej tayangan', sel, 'f-plan'), value: function () { return sel.value; } };
+}
+// Arahan bayaran + borang rujukan. it = { id, kind, price, pay, pay_ref }
+function payBox(it, onDone) {
+  var box = h('div', { class: 'paybox' });
+  if (it.pay === 'paid') return box;
+  getSettings().then(function (st) {
+    var ref = h('input', { maxlength: 80, placeholder: 'Rujukan / no. transaksi / nama pemindah', value: it.pay_ref || '' });
+    var out = h('div');
+    var btn = h('button', { class: 'btn sm', type: 'button' }, it.pay === 'submitted' ? 'Kemas kini rujukan' : 'Saya sudah bayar');
+    btn.addEventListener('click', function () {
+      btn.disabled = true; clear(out);
+      api('/web/pay', { kind: it.kind, id: it.id, ref: ref.value }).then(function (r) { clear(out).append(note('ok', r.message)); if (onDone) onDone(); })
+        .catch(function (e) { clear(out).append(note('err', e.message)); }).then(function () { btn.disabled = false; });
+    });
+    clear(box).append(h('b', {}, 'Bayar ' + money(st, it.price)),
+      st.bank ? h('pre', { class: 'bank' }, st.bank) : h('p', { class: 'sub' }, 'Maklumat bayaran belum ditetapkan. Hubungi admin.'),
+      h('p', { class: 'sub' }, it.pay === 'submitted' ? 'Rujukan diterima. Menunggu pengesahan admin.' : 'Selepas membayar, masukkan rujukan di bawah.'),
+      ref, h('div', { style: 'margin-top:10px' }, btn), out);
+  }).catch(function () {});
+  return box;
+}
 function field(label, input, id) { input.id = id; return [h('label', { for: id }, label), input]; }
 function ytId(u) {
   try {
@@ -110,20 +140,25 @@ function call(path, body) {
 }
 function show(kind, t) { clear($('#msg')).append(note(kind, t)); }
 function lk(u) { return u ? h('a', { class: 'lk', href: u, target: '_blank', rel: 'noopener noreferrer' }, u) : null; }
+var ROLE = 'admin';
 function card(kind, it, lines, pending) {
-  var days = h('input', { type: 'number', value: 30, min: 1, max: 365, 'aria-label': 'Hari tayangan' });
-  function act(a) { call('/admin/review', { kind: kind, id: it.id, action: a, days: +days.value }).then(function () { return loadAll(); }).then(function () { show('ok', 'Selesai.'); }).catch(function (e) { show('err', e.message); }); }
+  function act(a) { call('/admin/review', { kind: kind, id: it.id, action: a }).then(function () { return loadAll(); }).then(function () { show('ok', 'Selesai.'); }).catch(function (e) { show('err', e.message); }); }
+  function pay(a) { call('/admin/pay', { kind: kind, id: it.id, action: a }).then(function () { return loadAll(); }).then(function () { show('ok', 'Selesai.'); }).catch(function (e) { show('err', e.message); }); }
   var row = h('div', { class: 'acts' });
-  if (pending) row.append(h('button', { class: 'btn sm', type: 'button', onclick: function () { act('approve'); } }, 'Lulus'));
-  if (pending && kind === 'ad') row.append(days, h('span', { class: 'sub' }, 'hari'));
-  if (pending) row.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: function () { act('reject'); } }, 'Tolak'));
+  var plabel = { unpaid: 'Belum bayar', submitted: 'Menunggu pengesahan', paid: 'Dibayar' };
+  if (pending) {
+    lines = lines.concat([h('div', { class: 'meta' }, 'Kandungan: ' + (it.status === 'approved' ? 'Lulus' : 'Menunggu') + ' · Bayaran: ' + (plabel[it.pay] || it.pay) + ' · ' + it.plan_days + ' hari · ' + it.price + (it.pay_ref ? ' · Rujukan: ' + it.pay_ref : ''))]);
+    if (it.status === 'pending') row.append(h('button', { class: 'btn sm', type: 'button', onclick: function () { act('approve'); } }, 'Lulus kandungan'), h('button', { class: 'btn ghost sm', type: 'button', onclick: function () { act('reject'); } }, 'Tolak'));
+    if (ROLE === 'admin' && it.pay !== 'paid') row.append(h('button', { class: 'btn sm', type: 'button', onclick: function () { pay('confirm'); } }, 'Sahkan bayaran'));
+    if (ROLE === 'admin' && it.pay === 'paid') row.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: function () { pay('unpay'); } }, 'Batal bayaran'));
+  }
   row.append(h('button', { class: 'btn danger sm', type: 'button', onclick: function () { if (confirm('Padam kekal?')) act('delete'); } }, 'Padam'));
   return h('div', { class: 'card' }, lines, row);
 }
 function loadStats() {
   return call('/admin/stats').then(function (d) {
     var box = clear($('#stats'));
-    [['Pengguna', d.users], ['Disekat', d.blocked], ['Undi minggu ini', d.votesWeek], ['Lagu menunggu', d.pendingPromos], ['Iklan menunggu', d.pendingAds], ['Muat naik 24j', d.uploadsToday]].forEach(function (x) {
+    [['Pengguna', d.users], ['Disekat', d.blocked], ['Undi minggu ini', d.votesWeek], ['Lagu menunggu', d.pendingPromos], ['Iklan menunggu', d.pendingAds], ['Bayaran menunggu', d.pendingPayments], ['Muat naik 24j', d.uploadsToday]].forEach(function (x) {
       box.append(h('div', { class: 'stat' }, h('b', {}, String(x[1])), h('span', {}, x[0])));
     });
   });
@@ -134,11 +169,11 @@ function loadUsers() {
     if (!d.items.length) ul.append(h('div', { class: 'empty' }, 'Tiada pengguna.'));
     d.items.forEach(function (u) {
       var row = h('div', { class: 'acts' });
+      function role(action) { call('/admin/user', { id: u.id, action: action }).then(function () { return loadUsers(); }).catch(function (e) { show('err', e.message); }); }
       if (u.admin) row.append(h('span', { class: 'badge approved' }, 'Admin'));
-      else row.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: function () {
-        call('/admin/user', { id: u.id, action: u.dj ? 'remove_dj' : 'make_dj' }).then(function () { return loadUsers(); }).catch(function (e) { show('err', e.message); });
-      } }, u.dj ? 'Buang DJ' : 'Lantik DJ'));
-      if (!u.admin) row.append(h('button', { class: u.blocked ? 'btn sm' : 'btn danger sm', type: 'button', onclick: function () {
+      else if (ROLE === 'admin') row.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: function () { role(u.dj ? 'remove_dj' : 'make_dj'); } }, u.dj ? 'Buang DJ' : 'Lantik DJ'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: function () { role(u.mod ? 'remove_mod' : 'make_mod'); } }, u.mod ? 'Buang Moderator' : 'Lantik Moderator'));
+      if (!u.admin && (ROLE === 'admin' || (!u.mod && !u.dj))) row.append(h('button', { class: u.blocked ? 'btn sm' : 'btn danger sm', type: 'button', onclick: function () {
         call('/admin/user', { id: u.id, action: u.blocked ? 'unblock' : 'block' }).then(function () { return Promise.all([loadUsers(), loadStats()]); }).catch(function (e) { show('err', e.message); });
       } }, u.blocked ? 'Nyahsekat' : 'Sekat'));
       ul.append(h('div', { class: 'card' }, h('h3', {}, u.name + (u.blocked ? ' (disekat)' : '')), h('span', { class: 'badge approved' }, u.tag || ''), h('div', { class: 'meta' }, u.email + ' · daftar ' + new Date(u.at).toLocaleDateString('ms-MY')), row));
@@ -165,18 +200,39 @@ function loadChart() {
     if (!d.items.length) c.append(h('div', { class: 'empty' }, 'Carta kosong. Tambah lagu di atas.'));
     d.items.forEach(function (it) {
       c.append(h('div', { class: 'card' }, h('h3', {}, '#' + it.rank + ' ' + it.title), h('p', { class: 'sub' }, (it.artist || '') + ' · ' + it.votes + ' undi'), lk(it.link),
-        h('div', { class: 'acts' }, h('button', { class: 'btn danger sm', type: 'button', onclick: function () { if (confirm('Buang lagu ini dan undiannya?')) call('/admin/chart-remove', { id: it.id }).then(function () { return Promise.all([loadChart(), loadStats()]); }).catch(function (e) { show('err', e.message); }); } }, 'Buang'))));
+        ROLE !== 'admin' ? null : h('div', { class: 'acts' }, h('button', { class: 'btn danger sm', type: 'button', onclick: function () { if (confirm('Buang lagu ini dan undiannya?')) call('/admin/chart-remove', { id: it.id }).then(function () { return Promise.all([loadChart(), loadStats()]); }).catch(function (e) { show('err', e.message); }); } }, 'Buang'))));
     });
   });
 }
-function loadAll() { return Promise.all([loadStats(), loadQueue(), loadUsers(), loadChart()]); }
+function loadAll() { var j = [loadStats(), loadChart()]; if (ROLE !== 'dj') j.push(loadQueue(), loadUsers()); return Promise.all(j); }
 $('#cadd').addEventListener('click', function () {
   call('/admin/chart-add', { title: $('#ct').value, artist: $('#ca').value, link: $('#cl').value.trim(), cover: $('#cc').value.trim() })
     .then(function () { ['#ct', '#ca', '#cl', '#cc'].forEach(function (k) { $(k).value = ''; }); show('ok', 'Lagu ditambah.'); return loadChart(); })
     .catch(function (e) { show('err', e.message); });
 });
+function loadSettings() {
+  return getSettings().then(function (st) {
+    function lines(a) { return a.map(function (p) { return p.days + ':' + p.price; }).join('\n'); }
+    $('#sad').value = lines(st.plans.ad); $('#spr').value = lines(st.plans.promo); $('#sbank').value = st.bank || '';
+    $('#sdu').value = st.download.url || ''; $('#sdv').value = st.download.version || ''; $('#sdn').value = st.download.notes || '';
+  });
+}
+function parsePlans(t) { return t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split(':'); return { days: parseInt(p[0], 10), price: parseFloat(p[1]) }; }); }
+$('#ssave').addEventListener('click', function () {
+  call('/admin/settings', { plans: { ad: parsePlans($('#sad').value), promo: parsePlans($('#spr').value) }, bank: $('#sbank').value, download: { url: $('#sdu').value.trim(), version: $('#sdv').value, notes: $('#sdn').value } })
+    .then(function () { _st = null; show('ok', 'Tetapan disimpan.'); }).catch(function (e) { show('err', e.message); });
+});
 function enter() {
-  return loadAll().then(function () { $('#login').hidden = true; $('#panel').hidden = false; })
+  return call('/admin/me').then(function (m) {
+    ROLE = m.role;
+    $('#prole').textContent = m.role === 'admin' ? 'ADMIN' : m.role === 'mod' ? 'MODERATOR' : 'DJ';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-role]'), function (el) { el.hidden = el.getAttribute('data-role').split(' ').indexOf(ROLE) < 0; });
+    $('#djnote').hidden = ROLE !== 'dj';
+    var jobs = [loadStats(), loadChart()];
+    if (ROLE !== 'dj') jobs.push(loadQueue(), loadUsers());
+    if (ROLE === 'admin') jobs.push(loadSettings());
+    return Promise.all(jobs);
+  }).then(function () { $('#login').hidden = true; $('#panel').hidden = false; })
     .catch(function (e) { clear($('#lerr')).append(note('err', e.message)); });
 }
 $('#lf').addEventListener('submit', function (ev) {

@@ -87,6 +87,36 @@ function needLogin(what) {
     h('p', { style: 'margin:0 0 14px' }, what + ' memerlukan akaun (percuma).'),
     h('a', { class: 'btn', href: '/akaun/' }, 'Log masuk / Daftar'));
 }
+var _st = null;
+function getSettings() { return _st || (_st = api('/web/settings')); }
+function money(st, v) { return v > 0 ? st.currency + ' ' + Number(v).toFixed(2) : 'Percuma'; }
+function planField(kind) {
+  var sel = h('select', {});
+  getSettings().then(function (st) {
+    st.plans[kind].forEach(function (p) { sel.append(h('option', { value: p.days }, p.days + ' hari: ' + money(st, p.price))); });
+  }).catch(function () { sel.append(h('option', { value: '' }, 'Gagal memuatkan pakej')); });
+  return { el: field('Pakej tayangan', sel, 'f-plan'), value: function () { return sel.value; } };
+}
+// Arahan bayaran + borang rujukan. it = { id, kind, price, pay, pay_ref }
+function payBox(it, onDone) {
+  var box = h('div', { class: 'paybox' });
+  if (it.pay === 'paid') return box;
+  getSettings().then(function (st) {
+    var ref = h('input', { maxlength: 80, placeholder: 'Rujukan / no. transaksi / nama pemindah', value: it.pay_ref || '' });
+    var out = h('div');
+    var btn = h('button', { class: 'btn sm', type: 'button' }, it.pay === 'submitted' ? 'Kemas kini rujukan' : 'Saya sudah bayar');
+    btn.addEventListener('click', function () {
+      btn.disabled = true; clear(out);
+      api('/web/pay', { kind: it.kind, id: it.id, ref: ref.value }).then(function (r) { clear(out).append(note('ok', r.message)); if (onDone) onDone(); })
+        .catch(function (e) { clear(out).append(note('err', e.message)); }).then(function () { btn.disabled = false; });
+    });
+    clear(box).append(h('b', {}, 'Bayar ' + money(st, it.price)),
+      st.bank ? h('pre', { class: 'bank' }, st.bank) : h('p', { class: 'sub' }, 'Maklumat bayaran belum ditetapkan. Hubungi admin.'),
+      h('p', { class: 'sub' }, it.pay === 'submitted' ? 'Rujukan diterima. Menunggu pengesahan admin.' : 'Selepas membayar, masukkan rujukan di bawah.'),
+      ref, h('div', { style: 'margin-top:10px' }, btn), out);
+  }).catch(function () {});
+  return box;
+}
 function field(label, input, id) { input.id = id; return [h('label', { for: id }, label), input]; }
 function ytId(u) {
   try {
@@ -148,17 +178,18 @@ api('/web/promos').then(function (d) {
 function promoForm() {
   var f = { title: h('input', { maxlength: 80 }), artist: h('input', { maxlength: 60 }), link: h('input', { type: 'url', placeholder: 'https://www.tiktok.com/… atau https://youtu.be/…' }), note: h('textarea', { maxlength: 300 }) };
   var cover = pickFile('image/jpeg,image/png,image/webp', 3);
+  var plan = planField('promo');
   var out = h('div');
   var btn = h('button', { class: 'btn block', style: 'margin-top:20px', type: 'button' }, 'Hantar untuk kelulusan');
   function status(t) { clear(out).append(note('ok', t)); }
   btn.addEventListener('click', function () {
     btn.disabled = true; clear(out);
-    var data = { title: f.title.value, artist: f.artist.value, link: f.link.value.trim(), note: f.note.value, cover: '' };
+    var data = { title: f.title.value, artist: f.artist.value, link: f.link.value.trim(), note: f.note.value, cover: '', plan: plan.value() };
     if (!/^https:\/\//i.test(data.link)) { clear(out).append(note('err', 'Letak pautan lagu bermula dengan https://, contohnya YouTube, TikTok atau Facebook.')); btn.disabled = false; return; }
     var chain = Promise.resolve();
     if (cover.files[0]) chain = chain.then(function () { status('Memuat naik gambar…'); return uploadFile('cover', cover.files[0]).then(function (u) { data.cover = u; }); });
     chain.then(function () { return api('/web/promos', data); })
-      .then(function (r) { clear(out).append(note('ok', r.message)); Object.keys(f).forEach(function (k) { f[k].value = ''; }); cover.value = ''; })
+      .then(function (r) { clear(out).append(note('ok', r.message), payBox({ id: r.id, kind: 'promo', price: r.price, pay: r.pay })); Object.keys(f).forEach(function (k) { f[k].value = ''; }); cover.value = ''; })
       .catch(function (e) { clear(out).append(note('err', e.message)); })
       .then(function () { btn.disabled = false; });
   });
@@ -166,6 +197,6 @@ function promoForm() {
     h('div', { class: 'two' }, h('div', {}, field('Tajuk lagu', f.title, 'f-title')), h('div', {}, field('Artis', f.artist, 'f-artist'))),
     field('Pautan lagu (YouTube, TikTok, Facebook, Instagram, Spotify, SoundCloud…)', f.link, 'f-link'),
     field('Gambar sampul (pilihan, JPG/PNG/WebP, maksimum 3 MB)', cover, 'f-cover'),
-    field('Nota ringkas', f.note, 'f-note'), btn, out);
+    field('Nota ringkas', f.note, 'f-note'), plan.el, btn, out);
 }
 $('#formBox').append(session.isIn() ? promoForm() : needLogin('Menghantar lagu'));

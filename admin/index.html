@@ -17,7 +17,7 @@
 
 <main class="section"><div class="wrap" style="max-width:900px">
   <div class="card" id="login" style="max-width:440px;margin:40px auto">
-    <h2>Admin GeMiniFm</h2><p class="sub">Log masuk dengan akaun admin.</p>
+    <h2>Staf GeMiniFm</h2><p class="sub">Log masuk dengan akaun staf (admin, moderator atau DJ).</p>
     <form id="lf" novalidate>
       <label for="em">E-mel</label><input id="em" type="email" autocomplete="username" required>
       <label for="pw" style="margin-top:12px">Kata laluan</label><input id="pw" type="password" autocomplete="current-password" required>
@@ -26,19 +26,27 @@
     <div id="lerr"></div>
   </div>
   <div id="panel" hidden>
-    <div class="section-head"><h1 style="font-size:30px">Panel Admin</h1><button class="btn ghost sm" id="out" type="button">Keluar</button></div>
+    <div class="section-head"><div><h1 style="font-size:30px" id="ptitle">Panel Staf</h1><span class="tag" id="prole"></span></div><button class="btn ghost sm" id="out" type="button">Keluar</button></div>
     <div id="msg"></div>
     <div id="stats" class="stats"></div>
+    <div id="djnote" class="card" hidden style="margin-top:18px"><b>Anda DJ GeMiniFm.</b><p class="sub" style="margin:6px 0 0">Gunakan app DJ Studio untuk AutoDJ. Di sini anda boleh melihat statistik dan carta. Kelulusan iklan, lagu dan pengguna dikendalikan moderator dan admin.</p></div>
+    <div data-role="admin dj">
     <h2 style="margin-top:24px">Carta (maksimum 10 lagu)</h2>
-    <div class="card"><div class="acts" style="margin:0"><input id="ct" placeholder="Tajuk lagu" style="width:200px"><input id="ca" placeholder="Artis" style="width:160px"><input id="cl" placeholder="Pautan https:// (YouTube dll.)" style="width:260px"><input id="cc" placeholder="Pautan gambar (pilihan)" style="width:220px"><button class="btn sm" id="cadd" type="button">Tambah</button></div></div>
+    <div class="card" data-role="admin"><div class="acts" style="margin:0"><input id="ct" placeholder="Tajuk lagu" style="width:200px"><input id="ca" placeholder="Artis" style="width:160px"><input id="cl" placeholder="Pautan https:// (YouTube dll.)" style="width:260px"><input id="cc" placeholder="Pautan gambar (pilihan)" style="width:220px"><button class="btn sm" id="cadd" type="button">Tambah</button></div></div>
     <div id="cl2" class="grid" style="margin-top:12px"></div>
-    <div class="acts" style="margin:12px 0 4px"><button class="btn danger sm" id="reset" type="button">Reset semua undi carta</button></div>
-    <h2 style="margin-top:24px">Lagu baru menunggu</h2><div id="pp" class="grid"></div>
+    <div class="acts" style="margin:12px 0 4px"><span data-role="admin"><button class="btn danger sm" id="reset" type="button">Reset semua undi carta</button></span></div></div>
+    <div data-role="admin"><h2 style="margin-top:30px">Tetapan: pakej, bayaran, muat turun</h2>
+    <div class="card"><div class="two2"><div><label for="sad">Pakej iklan (hari:harga, satu setiap baris)</label><textarea id="sad" rows="4"></textarea></div><div><label for="spr">Pakej lagu (hari:harga)</label><textarea id="spr" rows="4"></textarea></div></div>
+    <label for="sbank" style="margin-top:12px">Maklumat bayaran (bank, no. akaun, nama, QR/DuitNow)</label><textarea id="sbank" rows="4" maxlength="600"></textarea>
+    <div class="two2" style="margin-top:12px"><div><label for="sdu">Pautan APK (https://)</label><input id="sdu" type="url"></div><div><label for="sdv">Versi</label><input id="sdv" maxlength="20"></div></div>
+    <label for="sdn" style="margin-top:12px">Catatan kemas kini</label><input id="sdn" maxlength="300">
+    <div class="acts"><button class="btn sm" id="ssave" type="button">Simpan tetapan</button></div></div></div>
+    <div data-role="admin mod"><h2 style="margin-top:24px">Lagu baru menunggu</h2><div id="pp" class="grid"></div>
     <h2 style="margin-top:36px">Iklan menunggu</h2><div id="pa" class="grid"></div>
-    <h2 style="margin-top:36px">Sedang dipaparkan</h2><div id="live" class="grid"></div>
-    <h2 style="margin-top:36px">Pengguna</h2>
+    <h2 style="margin-top:36px">Sedang dipaparkan</h2><div id="live" class="grid"></div></div>
+    <div data-role="admin mod"><h2 style="margin-top:36px">Pengguna</h2>
     <div class="acts"><input id="uq" type="search" placeholder="Cari nama atau e-mel" style="width:min(100%,320px)"><button class="btn sm" id="us" type="button">Cari</button></div>
-    <div id="ul" class="grid" style="margin-top:14px"></div>
+    <div id="ul" class="grid" style="margin-top:14px"></div></div>
   </div>
 </div></main>
 

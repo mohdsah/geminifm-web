@@ -70,7 +70,7 @@ h3{margin:0 0 4px;font-size:18px}
 /* Borang */
 label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:16px 0 6px}
 input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:var(--r-sm);color:var(--text);padding:13px 14px;font:inherit;min-height:48px;transition:border-color .15s,box-shadow .15s}
-input:focus,textarea:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px rgba(111,221,171,.18)}
+input:focus,textarea:focus,select:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px rgba(111,221,171,.18)}
 textarea{min-height:100px;resize:vertical}
 input::placeholder,textarea::placeholder{color:var(--faint)}
 .msg{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-sm);font-size:14px}
@@ -94,6 +94,13 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 .site-foot nav{display:flex;gap:18px;flex-wrap:wrap}
 .site-foot a{color:var(--muted)}.site-foot a:hover{color:var(--brand)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.paybox{margin-top:16px;padding:16px;border:1px dashed var(--brand);border-radius:var(--r);background:var(--surface);display:grid;gap:8px}
+.paybox:empty{display:none}
+.bank{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;padding:12px;border-radius:var(--r-sm);background:var(--bg);border:1px solid var(--line)}
+.badge.paid,.badge.approved{background:rgba(111,221,171,.16);color:var(--brand)}
+.badge.unpaid,.badge.pending,.badge.submitted{background:rgba(240,198,116,.16);color:var(--gold)}
+.badge.rejected,.badge.expired{background:rgba(255,120,120,.14);color:#ff9b9b}
 
 /* ===== Khas halaman ini ===== */
 
