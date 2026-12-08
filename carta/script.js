@@ -74,6 +74,7 @@ function initHeader() {
     var open = nav.classList.toggle('open');
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
+  initOnAir();
   var pop = $('#popPlayer');
   if (pop) pop.addEventListener('click', function (e) {
     e.preventDefault();
@@ -129,6 +130,27 @@ function ytId(u) {
     }
   } catch (e) {}
   return '';
+}
+
+// Jalur ON AIR di semua halaman (semak setiap 30 saat).
+function initOnAir() {
+  var head = $('.site-head');
+  if (!head || $('#onairBar')) return;
+  var bar = h('div', { class: 'onair', id: 'onairBar', role: 'status' });
+  head.after(bar);
+  function tick() {
+    if (document.hidden) return;
+    fetch(API + '/web/onair').then(function (r) { return r.json(); }).then(function (d) {
+      clear(bar);
+      if (d && d.live && d.dj) {
+        bar.append(h('div', { class: 'wrap' }, h('b', { class: 'pill' }, 'ON AIR'),
+          h('span', {}, 'DJ ' + d.dj.name + (d.dj.mode === 'autodj' ? ' bersama AutoDJ' : ' sedang menyiar') + '.'),
+          h('a', { href: '/ahli/?id=' + d.dj.id }, 'Lihat profil'), h('a', { href: '/player/' }, 'Dengar sekarang')));
+        bar.classList.add('show');
+      } else bar.classList.remove('show');
+    }).catch(function () {});
+  }
+  tick(); setInterval(tick, 30000);
 }
 
 /* ===== Khas halaman ini ===== */

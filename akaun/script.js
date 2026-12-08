@@ -74,6 +74,7 @@ function initHeader() {
     var open = nav.classList.toggle('open');
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
+  initOnAir();
   var pop = $('#popPlayer');
   if (pop) pop.addEventListener('click', function (e) {
     e.preventDefault();
@@ -131,6 +132,27 @@ function ytId(u) {
   return '';
 }
 
+// Jalur ON AIR di semua halaman (semak setiap 30 saat).
+function initOnAir() {
+  var head = $('.site-head');
+  if (!head || $('#onairBar')) return;
+  var bar = h('div', { class: 'onair', id: 'onairBar', role: 'status' });
+  head.after(bar);
+  function tick() {
+    if (document.hidden) return;
+    fetch(API + '/web/onair').then(function (r) { return r.json(); }).then(function (d) {
+      clear(bar);
+      if (d && d.live && d.dj) {
+        bar.append(h('div', { class: 'wrap' }, h('b', { class: 'pill' }, 'ON AIR'),
+          h('span', {}, 'DJ ' + d.dj.name + (d.dj.mode === 'autodj' ? ' bersama AutoDJ' : ' sedang menyiar') + '.'),
+          h('a', { href: '/ahli/?id=' + d.dj.id }, 'Lihat profil'), h('a', { href: '/player/' }, 'Dengar sekarang')));
+        bar.classList.add('show');
+      } else bar.classList.remove('show');
+    }).catch(function () {});
+  }
+  tick(); setInterval(tick, 30000);
+}
+
 /* ===== Khas halaman ini ===== */
 
 initHeader();
@@ -163,10 +185,24 @@ function renderAuth() {
 function renderProfile() {
   var name = h('input', { value: session.name(), maxlength: 30 });
   var out = h('div'), mine = h('div', {}, skeletons(2));
-  var save = h('button', { class: 'btn', type: 'button' }, 'Simpan nama');
+  var bio = h('textarea', { maxlength: 200, rows: 3, placeholder: 'Cerita ringkas tentang anda (pilihan)' });
+  var nameHint = h('p', { class: 'hint' }, 'Nama paparan boleh ditukar SEKALI sahaja selepas pendaftaran.');
+  var save = h('button', { class: 'btn', type: 'button' }, 'Simpan profil');
+  var pubLink = h('a', { class: 'btn ghost', href: '#', style: 'display:none' }, 'Profil awam');
+  function applyUser(u) {
+    name.value = u.name; bio.value = u.bio || '';
+    name.disabled = !u.canRename;
+    nameHint.textContent = u.canRename ? 'Nama paparan boleh ditukar SEKALI sahaja selepas pendaftaran. Fikir dahulu sebelum menyimpan.' : 'Nama anda sudah ditukar sekali dan kini dikunci.';
+    pubLink.setAttribute('href', '/ahli/?id=' + u.id); pubLink.style.display = '';
+  }
   save.addEventListener('click', function () {
     clear(out);
-    api('/auth/profile', { name: name.value }).then(function (r) { session.save(r); renderAccount(); out.append(note('ok', 'Disimpan.')); })
+    var body = { bio: bio.value };
+    if (!name.disabled && name.value.trim() !== session.name()) {
+      if (!confirm('Nama hanya boleh ditukar SEKALI. Tukar kepada "' + name.value.trim() + '"?')) return;
+      body.name = name.value;
+    }
+    api('/auth/profile', body).then(function (r) { session.save(r); renderAccount(); applyUser(r.user); $('.pname').textContent = r.user.name; out.append(note('ok', 'Disimpan.')); })
       .catch(function (e) { out.append(note('err', e.message)); });
   });
   var logout = h('button', { class: 'btn ghost', type: 'button' }, 'Log keluar');
@@ -181,10 +217,10 @@ function renderProfile() {
   var head = h('div', { class: 'pcard-head' }, h('div', { class: 'avatar' }, (session.name() || '?').charAt(0).toUpperCase()),
     h('div', {}, h('div', { class: 'pname' }, session.name()), h('span', { class: 'tag ' + (tag === 'ADMIN' ? 'tadmin' : tag === 'MOD' ? 'tmod' : tag === 'DJ' ? 'tdj' : '') }, tag || 'GMF')));
   var info = h('p', { class: 'sub', id: 'pinfo' }, session.email());
-  api('/auth/me').then(function (r) { session.save(r); renderAccount(); info.textContent = r.user.email + ' · ' + (r.user.role === 'admin' ? 'Admin' : r.user.role === 'mod' ? 'Moderator' : r.user.role === 'dj' ? 'DJ' : 'Ahli') + ' · ahli sejak ' + new Date(r.user.joined).toLocaleDateString('ms-MY'); $('.pname').textContent = r.user.name; $('.tag').textContent = r.user.tag; if (r.user.role !== 'user') $('.profile-actions').append(h('a', { class: 'btn ghost', href: '/admin/' }, 'Panel staf')); }).catch(function () {});
+  api('/auth/me').then(function (r) { session.save(r); renderAccount(); applyUser(r.user); info.textContent = r.user.email + ' · ' + (r.user.role === 'admin' ? 'Admin' : r.user.role === 'mod' ? 'Moderator' : r.user.role === 'dj' ? 'DJ' : 'Ahli') + ' · ahli sejak ' + new Date(r.user.joined).toLocaleDateString('ms-MY'); $('.pname').textContent = r.user.name; $('.tag').textContent = r.user.tag; if (r.user.role !== 'user') $('.profile-actions').append(h('a', { class: 'btn ghost', href: '/admin/' }, 'Panel staf')); }).catch(function () {});
   box.append(h('div', { class: 'card formcard' }, h('h2', {}, 'Profil saya'), head, info,
-    h('p', { class: 'hint' }, 'Nombor ahli (' + (tag || '') + ') ditetapkan semasa pendaftaran dan tidak boleh ditukar. Hanya nama paparan boleh diubah.'),
-    field('Nama paparan', name, 'p-name'), h('div', { class: 'profile-actions' }, save, logout, del), out),
+    h('p', { class: 'hint' }, 'Nombor ahli (' + (tag || '') + ') ditetapkan semasa pendaftaran dan tidak boleh ditukar. '),
+    field('Nama paparan', name, 'p-name'), nameHint, field('Bio', bio, 'p-bio'), h('div', { class: 'profile-actions' }, save, pubLink, logout, del), out),
     h('h2', { style: 'margin:32px 0 12px' }, 'Penghantaran saya'), mine);
   api('/web/mine').then(function (d) {
     clear(mine);
