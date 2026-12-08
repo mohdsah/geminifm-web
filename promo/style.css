@@ -102,5 +102,8 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 .biz{color:var(--brand);font-size:13px;font-weight:700;letter-spacing:.02em}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:10px}
 .form-card{max-width:640px;margin:0 auto}
+audio{width:100%;margin-top:6px}
+input[type=file]{padding:10px 12px;min-height:48px}
+.hint{color:var(--faint);font-size:12.5px;margin:6px 0 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 @media(max-width:560px){.two{grid-template-columns:1fr}}

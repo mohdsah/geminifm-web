@@ -102,6 +102,25 @@ function ytId(u) {
 
 /* ===== Khas halaman ini ===== */
 
+// Muat naik fail terus ke Supabase Storage melalui URL bertanda tangan daripada Worker.
+function uploadFile(kind, file) {
+  return api('/web/upload', { kind: kind, type: file.type, size: file.size }).then(function (u) {
+    var fd = new FormData();
+    fd.append('cacheControl', '3600');
+    fd.append('', file);
+    return fetch(u.uploadUrl, { method: 'PUT', body: fd }).catch(function () { throw new Error('Muat naik gagal. Semak sambungan internet.'); })
+      .then(function (r) { if (!r.ok) throw new Error('Muat naik gagal (' + r.status + '). Cuba lagi.'); return u.publicUrl; });
+  });
+}
+function pickFile(accept, maxMb) {
+  var inp = h('input', { type: 'file', accept: accept });
+  inp.addEventListener('change', function () {
+    var f = inp.files && inp.files[0];
+    if (f && f.size > maxMb * 1024 * 1024) { toast('Fail terlalu besar (maksimum ' + maxMb + ' MB).'); inp.value = ''; }
+  });
+  return inp;
+}
+
 initHeader();
 var list = $('#list');
 list.append(skeletons(3));
@@ -115,23 +134,33 @@ api('/web/promos').then(function (d) {
       : (p.cover ? h('img', { class: 'cover', src: p.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('div', { class: 'ph' }, '🎵'));
     list.append(h('article', { class: 'card pcard' }, media,
       h('div', { class: 'body' }, h('h3', {}, p.title), h('p', { class: 'sub' }, p.artist || ''), p.note ? h('p', {}, p.note) : null,
-        id ? null : h('div', { class: 'actions' }, h('a', { class: 'btn sm', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, '▶ Dengar')))));
+        p.audio ? h('audio', { controls: '', preload: 'none', src: p.audio }) : null,
+        (id || p.audio) ? null : h('div', { class: 'actions' }, h('a', { class: 'btn sm', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, '▶ Dengar')))));
   });
 }).catch(function (e) { clear(list).append(note('err', e.message)); });
 
 function promoForm() {
-  var f = { title: h('input', { maxlength: 80 }), artist: h('input', { maxlength: 60 }), link: h('input', { type: 'url', placeholder: 'https://youtu.be/…' }), cover: h('input', { type: 'url', placeholder: 'https://… (pilihan)' }), note: h('textarea', { maxlength: 300 }) };
+  var f = { title: h('input', { maxlength: 80 }), artist: h('input', { maxlength: 60 }), link: h('input', { type: 'url', placeholder: 'https://youtu.be/… (pilihan jika ada MP3)' }), note: h('textarea', { maxlength: 300 }) };
+  var mp3 = pickFile('audio/mpeg,.mp3', 10), cover = pickFile('image/jpeg,image/png,image/webp', 3);
   var out = h('div');
   var btn = h('button', { class: 'btn block', style: 'margin-top:20px', type: 'button' }, 'Hantar untuk kelulusan');
+  function status(t) { clear(out).append(note('ok', t)); }
   btn.addEventListener('click', function () {
     btn.disabled = true; clear(out);
-    api('/web/promos', { title: f.title.value, artist: f.artist.value, link: f.link.value, cover: f.cover.value, note: f.note.value })
-      .then(function (r) { out.append(note('ok', r.message)); Object.keys(f).forEach(function (k) { f[k].value = ''; }); })
-      .catch(function (e) { out.append(note('err', e.message)); })
+    var data = { title: f.title.value, artist: f.artist.value, link: f.link.value, note: f.note.value, audio: '', cover: '' };
+    var chain = Promise.resolve();
+    if (mp3.files[0]) chain = chain.then(function () { status('Memuat naik MP3…'); return uploadFile('audio', mp3.files[0]).then(function (u) { data.audio = u; }); });
+    if (cover.files[0]) chain = chain.then(function () { status('Memuat naik gambar…'); return uploadFile('cover', cover.files[0]).then(function (u) { data.cover = u; }); });
+    chain.then(function () { return api('/web/promos', data); })
+      .then(function (r) { clear(out).append(note('ok', r.message)); Object.keys(f).forEach(function (k) { f[k].value = ''; }); mp3.value = ''; cover.value = ''; })
+      .catch(function (e) { clear(out).append(note('err', e.message)); })
       .then(function () { btn.disabled = false; });
   });
   return h('div', { class: 'card form-card' },
     h('div', { class: 'two' }, h('div', {}, field('Tajuk lagu', f.title, 'f-title')), h('div', {}, field('Artis', f.artist, 'f-artist'))),
-    field('Pautan lagu (YouTube, Spotify, SoundCloud)', f.link, 'f-link'), field('Pautan gambar sampul', f.cover, 'f-cover'), field('Nota ringkas', f.note, 'f-note'), btn, out);
+    field('Fail lagu MP3 (maksimum 10 MB)', mp3, 'f-mp3'),
+    field('Gambar sampul (JPG/PNG/WebP, maksimum 3 MB)', cover, 'f-cover'),
+    field('Atau pautan lagu (YouTube, Spotify, SoundCloud)', f.link, 'f-link'),
+    field('Nota ringkas', f.note, 'f-note'), btn, out);
 }
 $('#formBox').append(session.isIn() ? promoForm() : needLogin('Menghantar lagu'));

@@ -95,6 +95,7 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 
 /* ===== Khas halaman ini ===== */
 
+audio{width:100%;margin-top:8px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .acts input{width:84px;min-height:38px;padding:6px 10px}
 .biz{color:var(--brand);font-size:13px;font-weight:700}

@@ -102,6 +102,25 @@ function ytId(u) {
 
 /* ===== Khas halaman ini ===== */
 
+// Muat naik fail terus ke Supabase Storage melalui URL bertanda tangan daripada Worker.
+function uploadFile(kind, file) {
+  return api('/web/upload', { kind: kind, type: file.type, size: file.size }).then(function (u) {
+    var fd = new FormData();
+    fd.append('cacheControl', '3600');
+    fd.append('', file);
+    return fetch(u.uploadUrl, { method: 'PUT', body: fd }).catch(function () { throw new Error('Muat naik gagal. Semak sambungan internet.'); })
+      .then(function (r) { if (!r.ok) throw new Error('Muat naik gagal (' + r.status + '). Cuba lagi.'); return u.publicUrl; });
+  });
+}
+function pickFile(accept, maxMb) {
+  var inp = h('input', { type: 'file', accept: accept });
+  inp.addEventListener('change', function () {
+    var f = inp.files && inp.files[0];
+    if (f && f.size > maxMb * 1024 * 1024) { toast('Fail terlalu besar (maksimum ' + maxMb + ' MB).'); inp.value = ''; }
+  });
+  return inp;
+}
+
 initHeader();
 var list = $('#list');
 list.append(skeletons(3));
@@ -119,19 +138,23 @@ api('/web/ads').then(function (d) {
 }).catch(function (e) { clear(list).append(note('err', e.message)); });
 
 function adForm() {
-  var f = { business: h('input', { maxlength: 60 }), title: h('input', { maxlength: 80 }), body: h('textarea', { maxlength: 500 }), phone: h('input', { type: 'tel', maxlength: 20 }), link: h('input', { type: 'url', placeholder: 'https://…' }), image: h('input', { type: 'url', placeholder: 'https://… (pilihan)' }) };
+  var f = { business: h('input', { maxlength: 60 }), title: h('input', { maxlength: 80 }), body: h('textarea', { maxlength: 500 }), phone: h('input', { type: 'tel', maxlength: 20 }), link: h('input', { type: 'url', placeholder: 'https://…' }) };
+  var banner = pickFile('image/jpeg,image/png,image/webp', 3);
   var out = h('div');
   var btn = h('button', { class: 'btn block', style: 'margin-top:20px', type: 'button' }, 'Hantar untuk kelulusan');
   btn.addEventListener('click', function () {
     btn.disabled = true; clear(out);
-    var data = {}; Object.keys(f).forEach(function (k) { data[k] = f[k].value; });
-    api('/web/ads', data)
-      .then(function (r) { out.append(note('ok', r.message)); Object.keys(f).forEach(function (k) { f[k].value = ''; }); })
-      .catch(function (e) { out.append(note('err', e.message)); })
+    var data = {}; Object.keys(f).forEach(function (k) { data[k] = f[k].value; }); data.image = '';
+    var chain = Promise.resolve();
+    if (banner.files[0]) chain = chain.then(function () { clear(out).append(note('ok', 'Memuat naik gambar…')); return uploadFile('banner', banner.files[0]).then(function (u) { data.image = u; }); });
+    chain.then(function () { return api('/web/ads', data); })
+      .then(function (r) { clear(out).append(note('ok', r.message)); Object.keys(f).forEach(function (k) { f[k].value = ''; }); banner.value = ''; })
+      .catch(function (e) { clear(out).append(note('err', e.message)); })
       .then(function () { btn.disabled = false; });
   });
   return h('div', { class: 'card form-card' },
     h('div', { class: 'two' }, h('div', {}, field('Nama bisnes', f.business, 'f-biz')), h('div', {}, field('No. telefon', f.phone, 'f-phone'))),
-    field('Tajuk iklan', f.title, 'f-title'), field('Butiran', f.body, 'f-body'), field('Pautan laman / media sosial', f.link, 'f-link'), field('Pautan gambar iklan', f.image, 'f-image'), btn, out);
+    field('Tajuk iklan', f.title, 'f-title'), field('Butiran', f.body, 'f-body'), field('Pautan laman / media sosial', f.link, 'f-link'),
+    field('Gambar iklan (JPG/PNG/WebP, maksimum 3 MB)', banner, 'f-image'), btn, out);
 }
 $('#formBox').append(session.isIn() ? adForm() : needLogin('Memasang iklan'));

@@ -125,7 +125,7 @@ function load() {
   return call('/admin/pending').then(function (d) {
     var pp = clear($('#pp')), pa = clear($('#pa')), lv = clear($('#live'));
     if (!d.promos.length) pp.append(h('div', { class: 'empty' }, 'Tiada.'));
-    d.promos.forEach(function (p) { pp.append(card('promo', p, [h('h3', {}, p.title), h('p', { class: 'sub' }, p.artist), p.note ? h('p', {}, p.note) : null, lk(p.link), lk(p.cover), h('div', { class: 'meta' }, 'Oleh: ' + p.user + ' (' + p.email + ')')], true)); });
+    d.promos.forEach(function (p) { pp.append(card('promo', p, [h('h3', {}, p.title), h('p', { class: 'sub' }, p.artist), p.note ? h('p', {}, p.note) : null, p.audio ? h('audio', { controls: '', preload: 'none', src: p.audio }) : null, lk(p.link), lk(p.cover), h('div', { class: 'meta' }, 'Oleh: ' + p.user + ' (' + p.email + ')')], true)); });
     if (!d.ads.length) pa.append(h('div', { class: 'empty' }, 'Tiada.'));
     d.ads.forEach(function (a) { pa.append(card('ad', a, [h('div', { class: 'biz' }, a.business), h('h3', {}, a.title), h('p', {}, a.body), a.phone ? h('div', {}, a.phone) : null, lk(a.link), lk(a.image), h('div', { class: 'meta' }, 'Oleh: ' + a.user + ' (' + a.email + ')')], true)); });
     return Promise.all([fetch(API + '/web/promos').then(function (r) { return r.json(); }), fetch(API + '/web/ads').then(function (r) { return r.json(); })]).then(function (x) {
