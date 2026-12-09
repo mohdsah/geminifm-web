@@ -226,6 +226,46 @@ function loadChart() {
     });
   });
 }
+function fmtUp(sec) { var d = Math.floor(sec / 86400), hh = Math.floor(sec % 86400 / 3600), mm = Math.floor(sec % 3600 / 60); return (d ? d + 'h ' : '') + hh + 'j ' + mm + 'm'; }
+function stat(v, l) { return h('div', { class: 'stat' }, h('b', {}, v), h('span', {}, l)); }
+function loadServer() {
+  var box = $('#srv');
+  return call('/admin/server/status').then(function (d) {
+    clear(box);
+    var s = d.system || {}, x = d.stream;
+    box.append(h('div', { class: 'stats' }, stat(d.service === 'active' ? 'Hidup' : (d.service || '?'), 'Shoutcast'), stat(x && x.live ? 'Disambung' : 'Tiada DJ', 'Sumber siaran'), stat(x ? x.listeners : 0, 'Pendengar'),
+      stat(x ? x.peak : 0, 'Puncak pendengar'), stat(s.memFreeMb != null ? s.memFreeMb + ' / ' + s.memTotalMb + ' MB' : '–', 'RAM bebas'), stat(s.diskFreeGb != null ? s.diskFreeGb + ' GB' : '–', 'Cakera bebas'),
+      stat(s.load ? s.load[0].toFixed(2) : '–', 'Beban CPU'), stat(s.uptimeSec != null ? fmtUp(s.uptimeSec) : '–', 'VPS hidup')));
+    var lst = h('div', { class: 'meta' }, 'Klik "Lihat pendengar" untuk senarai.');
+    box.append(h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, 'Strim · ' + (x ? x.listeners : 0) + ' pendengar'),
+      h('div', { class: 'meta' }, (x && x.title ? x.title : 'Tiada tajuk') + (x && x.bitrate ? ' · ' + x.bitrate + ' kbps' : '') + (x && x.name ? ' · ' + x.name : '')),
+      h('div', { class: 'acts' },
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: function () { loadListeners(lst); } }, 'Lihat pendengar'),
+        h('button', { class: 'btn danger sm', type: 'button', onclick: function () { if (confirm('Putuskan sumber siaran (DJ)? Siaran terhenti sehingga DJ menyambung semula.')) call('/admin/server/kill-source', {}).then(function () { show('ok', 'Sumber diputuskan.'); return loadServer(); }).catch(function (e) { show('err', e.message); }); } }, 'Putuskan sumber')), lst));
+  }).catch(function (e) { clear(box).append(note(e.message.indexOf('belum disambung') >= 0 ? 'ok' : 'err', e.message)); });
+}
+function loadListeners(into) {
+  clear(into).append('Memuatkan…');
+  call('/admin/server/listeners').then(function (d) {
+    clear(into);
+    if (!d.items.length) { into.append('Tiada pendengar.'); return; }
+    d.items.forEach(function (l) {
+      into.append(h('div', { class: 'acts', style: 'margin:6px 0' }, h('span', {}, l.ip + ' · ' + Math.round(l.seconds / 60) + ' min · ' + (l.agent || '')),
+        h('button', { class: 'btn danger sm', type: 'button', onclick: function () { call('/admin/server/kick', { ip: l.ip }).then(function () { loadListeners(into); }).catch(function (e) { show('err', e.message); }); } }, 'Tendang')));
+    });
+  }).catch(function (e) { clear(into).append(e.message); });
+}
+$('#srvRefresh').addEventListener('click', function () { loadServer(); });
+$('#srvRestart').addEventListener('click', function () {
+  if (!confirm('Mulakan semula Shoutcast? Semua pendengar dan DJ akan terputus seketika.')) return;
+  call('/admin/server/restart', {}).then(function () { show('ok', 'Shoutcast dimulakan semula.'); setTimeout(loadServer, 2500); }).catch(function (e) { show('err', e.message); });
+});
+$('#srvLogs').addEventListener('click', function () {
+  var pre = $('#srvLog');
+  if (!pre.hidden) { pre.hidden = true; return; }
+  call('/admin/server/logs').then(function (d) { pre.textContent = (d.lines || []).join('\n') || 'Log kosong.'; pre.hidden = false; }).catch(function (e) { show('err', e.message); });
+});
+setInterval(function () { if (ROLE === 'admin' && !document.hidden && !$('#panel').hidden) loadServer(); }, 20000);
 function loadAll() { var j = [loadStats(), loadChart()]; if (ROLE !== 'dj') j.push(loadQueue(), loadUsers()); return Promise.all(j); }
 $('#cadd').addEventListener('click', function () {
   call('/admin/chart-add', { title: $('#ct').value, artist: $('#ca').value, link: $('#cl').value.trim(), cover: $('#cc').value.trim() })
@@ -252,7 +292,7 @@ function enter() {
     $('#djnote').hidden = ROLE !== 'dj';
     var jobs = [loadStats(), loadChart()];
     if (ROLE !== 'dj') jobs.push(loadQueue(), loadUsers());
-    if (ROLE === 'admin') jobs.push(loadSettings());
+    if (ROLE === 'admin') { jobs.push(loadSettings()); loadServer(); }
     return Promise.all(jobs);
   }).then(function () { $('#login').hidden = true; $('#panel').hidden = false; })
     .catch(function (e) { clear($('#lerr')).append(note('err', e.message)); });
