@@ -273,6 +273,7 @@ var playing = false;
 var playBtn = $('#playBtn'), bars = $('#bars');
 function setPlaying(p) {
   playing = p;
+  var pcard = document.querySelector('.player-card'); if (pcard) pcard.classList.toggle('on', p);
   playBtn.textContent = p ? '❚❚' : '▶';
   $('#heroPlay').textContent = p ? '❚❚ Jeda' : '▶ Mula dengar';
   bars.classList.toggle('on', p);
@@ -306,7 +307,7 @@ api('/web/chart').then(function (d) {
   if (!d.items.length) { box.append(h('div', { class: 'empty' }, 'Carta belum dikemas kini.')); return; }
   var ul = h('ol', { class: 'rows', style: 'list-style:none' });
   d.items.slice(0, 5).forEach(function (it, i) {
-    ul.append(h('li', { class: 'row' }, h('div', { class: 'rank' }, ['🥇', '🥈', '🥉'][i] || i + 1),
+    ul.append(h('li', { class: 'row' }, h('div', { class: 'rank' }, i + 1),
       h('div', { class: 't' }, h('b', {}, it.title), h('span', {}, it.artist || '')), h('div', { class: 'votes' }, it.votes + ' undi')));
   });
   box.append(ul);

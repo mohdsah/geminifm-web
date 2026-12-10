@@ -277,7 +277,7 @@ function status() {
   else { el.textContent = '✅ Anda boleh mengundi sekarang'; }
   $('#elim').textContent = '✂️ Penyingkiran seterusnya: ' + days(D.nextElimination - now);
 }
-function medal(rank) { return rank <= 3 ? h('div', { class: 'rank medal m' + rank, title: 'No. ' + rank }, ['🥇', '🥈', '🥉'][rank - 1]) : h('div', { class: 'rank' }, rank); }
+function medal(rank) { return rank <= 3 ? h('div', { class: 'rank medal m' + rank, title: 'No. ' + rank }, rank) : h('div', { class: 'rank' }, rank); }
 function voteBtn(it) {
   if (!session.isIn()) return h('a', { class: 'btn sm', href: '/akaun/' }, 'Log masuk');
   var b = h('button', { class: 'btn sm', type: 'button' }, '👍 Undi');

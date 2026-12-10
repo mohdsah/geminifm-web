@@ -145,3 +145,95 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 .pfhead h1{margin:0}
 .pfbio{white-space:pre-wrap;word-break:break-word}
 .pfmeta{color:var(--muted);font-size:14px}
+
+/* ===== Tema "Papan penala": fon Anton + DM Sans, pembaris frekuensi, senarai rata ===== */
+@font-face{font-family:"Anton";src:url(/fonts/anton.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/fonts/dmsans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--display:"Anton","Arial Narrow","Impact",sans-serif;--font:"DM Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--dial:#f0c674;--r:14px;--r-sm:10px;
+  --ruler:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 8px),repeating-linear-gradient(90deg,var(--faint) 0 1px,transparent 1px 40px)}
+body{font-family:var(--font);background-image:none;background:var(--bg)}
+h1,h2,.pc-title,.pp-title,.pname,.stats b,.pstats b{font-family:var(--display);font-weight:400;letter-spacing:.01em;line-height:1.04}
+h1{font-size:clamp(46px,8.2vw,104px);margin:.1em 0 .25em}
+h2{font-size:clamp(30px,4.4vw,46px)}
+h3{font-family:var(--font);font-weight:700}
+.hero h1 em{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--brand)}
+.eyebrow{display:none}
+.hero .eyebrow{display:none}
+.lead{font-size:clamp(17px,2vw,20px);max-width:52ch;color:var(--muted)}
+.sub{max-width:60ch}
+
+/* Pembaris frekuensi sebagai pemisah dan petunjuk */
+.dial{position:relative;height:34px;margin:0;background:var(--ruler) bottom/100% 14px no-repeat,var(--ruler) bottom/100% 7px no-repeat;border-bottom:1px solid var(--line2);opacity:.9}
+.dial::before{content:"";position:absolute;inset:0 0 auto 0;height:100%;background:repeating-linear-gradient(90deg,var(--faint) 0 1px,transparent 1px 40px) bottom/100% 18px no-repeat,repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 8px) bottom/100% 9px no-repeat}
+.dial i.needle{position:absolute;bottom:0;left:var(--tune,62%);width:2px;height:34px;background:var(--dial);box-shadow:0 0 12px 1px rgba(240,198,116,.7);animation:tune 1.6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes tune{from{left:8%}to{left:var(--tune,62%)}}
+.section-head h2::after{content:"";display:block;height:9px;width:128px;margin-top:10px;background:repeating-linear-gradient(90deg,var(--brand2) 0 2px,transparent 2px 8px)}
+.section{padding:56px 0}
+.alt{background:none;border-block:1px solid var(--line)}
+
+/* Kad rata, bukan SaaS */
+.card{background:var(--surface);border-radius:var(--r);border:1px solid var(--line)}
+.btn{border-radius:12px}
+.btn.sm{border-radius:10px}
+.pill,.badge{border-radius:8px}
+
+/* Menu: garis bawah penala */
+.main-nav a,.dd-btn{border-radius:0;padding:10px 12px;position:relative;background:none!important}
+.main-nav a:hover,.dd-btn:hover,.dd.open .dd-btn{background:none!important;color:var(--text)}
+.main-nav>a.on,.dd.has-on .dd-btn{color:var(--text);background:none!important}
+.main-nav>a.on::after,.dd.has-on .dd-btn::after{content:"";position:absolute;left:12px;right:12px;bottom:2px;height:2px;background:var(--dial);box-shadow:0 0 8px rgba(240,198,116,.6)}
+.main-nav a.nav-cta,.main-nav a.nav-cta:hover{border-radius:10px!important;padding:10px 16px;background:var(--brand)!important;color:var(--brand-ink)!important;margin-left:8px}
+.main-nav .nav-cta::after{display:none}
+.dd-menu a{border-radius:8px!important}
+
+/* Hero & pemain */
+.hero{padding:40px 0 26px}
+.hero-grid{gap:48px}
+.stats li b{font-size:40px;color:var(--text)}
+.stats li span{font-size:13px}
+.player-card{background:var(--surface);box-shadow:none;border-radius:var(--r)}
+.player-card::before{display:none}
+.pc-art{border-radius:50%;width:min(230px,62%);border:0;box-shadow:0 0 0 1px var(--line2),0 0 0 10px var(--bg2),0 0 0 11px var(--line2),0 26px 60px -20px rgba(111,221,171,.4)}
+.player-card.on .pc-art{animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pc-title{font-size:30px}
+.pc-play{border-radius:50%}
+
+/* Senarai (carta, dsb.): baris rata dengan nombor besar */
+.rows{gap:0;border-top:1px solid var(--line)}
+.row{background:none!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:16px 4px;gap:18px}
+.rank{font-family:var(--display);font-weight:400;font-size:44px;line-height:1;width:64px;height:auto;color:var(--faint);text-align:left;display:block;flex:none}
+.row:nth-child(1) .rank,.row.r1 .rank{color:var(--dial)}
+.row:nth-child(2) .rank,.row:nth-child(3) .rank,.row.r2 .rank,.row.r3 .rank{color:var(--text)}
+.medal,.m1,.m2,.m3{background:none!important;box-shadow:none!important;border-radius:0!important;color:inherit!important;font-size:44px}
+.chart .r1,.chart .r2,.chart .r3{border-color:var(--line)!important;background:none!important}
+.row .t b{font-size:18px}
+.cov{border-radius:8px;width:56px;height:56px}
+.votes{font-family:var(--display);font-size:22px;letter-spacing:.02em;font-weight:400}
+@media(max-width:620px){.rank{font-size:34px;width:46px}.row{gap:12px}}
+.rows .row.rowcol{padding:16px 4px}
+
+/* Kad promo/iklan */
+.pcard{border-radius:var(--r);background:var(--surface)}
+.pcard img,.ph{aspect-ratio:1/1}
+.pcard .body{padding:16px}
+.pcard h3{font-size:19px;margin:0 0 4px}
+.cta-band{background:var(--surface2);border-color:var(--line2);border-radius:var(--r)}
+.cta-band h2{font-size:clamp(28px,4vw,40px)}
+
+/* Kaki */
+.site-foot{border-top:0;position:relative;padding-top:34px;margin-top:40px}
+.site-foot::before{content:"";position:absolute;left:0;right:0;top:0;height:24px;background:var(--ruler) bottom/100% 12px no-repeat}
+.site-foot nav b{font-family:var(--font)}
+
+/* Profil */
+.avatar.big{border-radius:50%}
+.pname{font-size:32px}
+.pstats b{font-size:26px}
+.ptabs{border-radius:12px}.ptabs button{border-radius:9px}
+.phero{background:var(--surface)}
+
+@media(prefers-reduced-motion:reduce){.dial i.needle{animation:none}.player-card.on .pc-art{animation:none}}
+
+.slides{max-height:none}
+.pc-art,.pp-art{height:auto;aspect-ratio:1/1;object-fit:cover}
