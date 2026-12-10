@@ -138,6 +138,18 @@ function initHeader() {
     var open = nav.classList.toggle('open');
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
+  var dds = document.querySelectorAll('.dd');
+  dds.forEach(function (d) {
+    var b = d.querySelector('.dd-btn');
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var o = !d.classList.contains('open');
+      dds.forEach(function (x) { x.classList.remove('open'); x.querySelector('.dd-btn').setAttribute('aria-expanded', 'false'); });
+      if (o) { d.classList.add('open'); b.setAttribute('aria-expanded', 'true'); }
+    });
+  });
+  document.addEventListener('click', function () { dds.forEach(function (x) { x.classList.remove('open'); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dds.forEach(function (x) { x.classList.remove('open'); }); });
   initOnAir();
   var pop = $('#popPlayer');
   if (pop) pop.addEventListener('click', function (e) {
@@ -217,9 +229,41 @@ function initOnAir() {
   tick(); setInterval(tick, 30000);
 }
 
+// Slideshow laman utama: senarai dari /slides/slides.json
+function initSlides(box) {
+  if (!box) return;
+  fetch('/slides/slides.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
+    var list = (d.slides || []).filter(function (n) { return /^[A-Za-z0-9._-]{1,60}$/.test(n); });
+    if (!list.length) return;
+    var cur = 0, timer = null, els = [], dots = [];
+    var dotBox = h('div', { class: 'dots' });
+    list.forEach(function (n, i) {
+      var im = h('img', { src: '/slides/' + n, alt: 'Slaid ' + (i + 1), loading: i ? 'lazy' : 'eager' });
+      els.push(h('div', { class: 'sl' }, im));
+      var b = h('button', { type: 'button', 'aria-label': 'Slaid ' + (i + 1) });
+      b.addEventListener('click', function () { go(i); }); dots.push(b); dotBox.append(b);
+    });
+    function go(i) {
+      cur = (i + list.length) % list.length;
+      els.forEach(function (e, k) { e.classList.toggle('on', k === cur); dots[k].classList.toggle('on', k === cur); });
+      restart();
+    }
+    function restart() { clearInterval(timer); if (list.length > 1) timer = setInterval(function () { go(cur + 1); }, 5000); }
+    var prev = h('button', { class: 'sb prev', type: 'button', 'aria-label': 'Sebelumnya' }, '‹'), next = h('button', { class: 'sb next', type: 'button', 'aria-label': 'Seterusnya' }, '›');
+    prev.addEventListener('click', function () { go(cur - 1); }); next.addEventListener('click', function () { go(cur + 1); });
+    els.forEach(function (e) { box.append(e); });
+    if (list.length > 1) { box.append(prev, next, dotBox); }
+    var sx = 0;
+    box.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', function (e) { var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1)); });
+    box.hidden = false; go(0);
+  }).catch(function () {});
+}
+
 /* ===== Khas halaman ini ===== */
 
 initHeader();
+initSlides($('#slides'));
 
 // ---- Pemain ----
 var audio = new Audio();
