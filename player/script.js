@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Pembantu asas (disalin ke setiap halaman) ===== */
-var API = 'https://geminifm.geminifmr.workers.dev'; // URL Worker Cloudflare anda
+var API = 'https://api.geminifm.my.id'; // URL Worker Cloudflare anda
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var store = {
   get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
