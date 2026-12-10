@@ -41,13 +41,13 @@ var session = {
   name: function () { return store.get('gm_name'); },
   email: function () { return store.get('gm_email'); },
   isIn: function () { return !!store.get('gm_token'); },
-  save: function (r) { store.set('gm_token', r.token || session.token()); store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); store.set('gm_tag', r.user.tag || ''); },
-  clear: function () { store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); store.del('gm_tag'); },
+  save: function (r) { store.set('gm_token', r.token || session.token()); if (r.refresh) { store.set('gm_refresh', r.refresh); store.set('gm_exp', String(r.exp || 0)); } store.set('gm_name', r.user.name); store.set('gm_email', r.user.email); store.set('gm_tag', r.user.tag || ''); },
+  clear: function () { store.del('gm_refresh'); store.del('gm_exp'); store.del('gm_token'); store.del('gm_name'); store.del('gm_email'); store.del('gm_tag'); },
   tag: function () { return store.get('gm_tag') || ''; }
 };
 
 // Panggilan API. body === undefined -> GET; selainnya POST JSON.
-function api(path, body) {
+function apiRaw(path, body) {
   var headers = {};
   if (session.token()) headers.Authorization = 'Bearer ' + session.token();
   var opt = { headers: headers };
@@ -60,6 +60,70 @@ function api(path, body) {
         return data;
       });
     });
+}
+
+// Akaun tunggal Supabase. Log masuk/daftar/keluar/padam melalui Supabase Auth; token diperbaharui automatik.
+var SB = 'https://gvwxmwhlxfnkgsmkcxmx.supabase.co', SBK = 'sb_publishable_DgxzsJAnBoB_E-aWcbn64g_L_5I7ViE';
+function sbCall(path, body, bearer) {
+  return fetch(SB + path, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + (bearer || SBK) }, body: JSON.stringify(body || {}) })
+    .catch(function () { throw new Error('Gagal menyambung. Semak sambungan internet anda.'); })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+}
+function sbErr(d) {
+  var m = ((d.error_code || '') + ' ' + (d.msg || '') + ' ' + (d.error_description || '')).toLowerCase();
+  if (m.indexOf('invalid_credentials') >= 0 || m.indexOf('invalid login') >= 0) return 'E-mel atau kata laluan salah.';
+  if (m.indexOf('not confirmed') >= 0 || m.indexOf('not_confirmed') >= 0) return 'E-mel belum disahkan. Semak peti masuk anda.';
+  if (m.indexOf('already') >= 0 || m.indexOf('registered') >= 0) return 'E-mel ini sudah didaftarkan. Sila log masuk.';
+  if (m.indexOf('password') >= 0) return 'Kata laluan terlalu lemah (minimum 8 aksara).';
+  if (d._status === 429) return 'Terlalu banyak percubaan. Cuba lagi sebentar.';
+  return 'Ralat pelayan (' + d._status + ').';
+}
+function sbSave(d) {
+  var exp = Date.now() + (d.expires_in || 3600) * 1000;
+  store.set('gm_token', d.access_token); store.set('gm_refresh', d.refresh_token || ''); store.set('gm_exp', String(exp));
+  return exp;
+}
+var refreshing = null;
+function freshToken() {
+  var rt = store.get('gm_refresh');
+  if (!rt || Date.now() < (parseInt(store.get('gm_exp'), 10) || 0) - 60000) return Promise.resolve();
+  if (!refreshing) refreshing = sbCall('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt }).then(function (d) {
+    if (d.access_token) sbSave(d); else if (d._status === 400 || d._status === 401) session.clear();
+  }).then(function () { refreshing = null; }, function () { refreshing = null; });
+  return refreshing;
+}
+function api(path, body) {
+  if (path === '/auth/login') {
+    return sbCall('/auth/v1/token?grant_type=password', { email: body.email, password: body.password }).then(function (d) {
+      if (d.access_token) {
+        var exp = sbSave(d);
+        return apiRaw('/auth/me').then(function (me) { me.token = d.access_token; me.refresh = d.refresh_token; me.exp = exp; return me; });
+      }
+      if (d._status === 400) return apiRaw('/auth/login', body).then(function (r) { store.del('gm_refresh'); store.del('gm_exp'); return r; }, function () { throw new Error(sbErr(d)); });
+      throw new Error(sbErr(d));
+    });
+  }
+  if (path === '/auth/register') {
+    return sbCall('/auth/v1/signup', { email: body.email, password: body.password, data: { name: body.name } }).then(function (d) {
+      if (!d.access_token) {
+        if (d._status === 200) throw new Error('Akaun dicipta. Sila semak e-mel anda untuk pengesahan, kemudian log masuk.');
+        throw new Error(sbErr(d));
+      }
+      var exp = sbSave(d);
+      return apiRaw('/auth/me').then(function (me) { me.token = d.access_token; me.refresh = d.refresh_token; me.exp = exp; return me; });
+    });
+  }
+  if (path === '/auth/logout' && store.get('gm_refresh')) {
+    return sbCall('/auth/v1/logout', {}, session.token()).then(function () { return { ok: true }; });
+  }
+  if (path === '/auth/delete' && store.get('gm_refresh')) {
+    return sbCall('/auth/v1/token?grant_type=password', { email: session.email(), password: body.password }).then(function (d) {
+      if (!d.access_token) throw new Error('Kata laluan salah.');
+      return fetch(SB + '/rest/v1/rpc/delete_my_account', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + d.access_token }, body: '{}' })
+        .then(function (r) { if (!r.ok) throw new Error('Gagal memadam akaun.'); return { ok: true }; });
+    });
+  }
+  return freshToken().then(function () { return apiRaw(path, body); });
 }
 
 // Pengepala: butang akaun dan menu mudah alih.
