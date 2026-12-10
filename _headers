@@ -2,4 +2,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
-  Content-Security-Policy: default-src 'self'; img-src 'self' https: data:; media-src https:; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; connect-src 'self' https://geminifm.geminifmr.workers.dev https://gvwxmwhlxfnkgsmkcxmx.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' https: data:; media-src https:; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; connect-src 'self' https://geminifm.geminifmr.workers.dev https://gvwxmwhlxfnkgsmkcxmx.supabase.co https://api.github.com; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'

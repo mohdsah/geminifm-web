@@ -156,10 +156,27 @@ function initOnAir() {
 /* ===== Khas halaman ini ===== */
 
 initHeader();
-getSettings().then(function (st) {
-  var d = st.download || {}, box = clear($('#dlbox'));
+var GH = 'https://api.github.com/repos/mohdsah/geminifmv2/releases/latest';
+function latestFromGithub() {
+  return fetch(GH, { headers: { Accept: 'application/vnd.github+json' } }).then(function (r) {
+    if (!r.ok) throw new Error('gh ' + r.status);
+    return r.json();
+  }).then(function (rel) {
+    var a = (rel.assets || []).filter(function (x) { return /\.apk$/i.test(x.name) && x.name === 'GeMiniFm.apk'; })[0]
+      || (rel.assets || []).filter(function (x) { return /\.apk$/i.test(x.name); })[0];
+    if (!a) throw new Error('tiada apk');
+    var mb = a.size ? (a.size / 1048576).toFixed(1) + ' MB' : '';
+    var when = rel.published_at ? new Date(rel.published_at).toLocaleDateString('ms-MY', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+    return { url: a.browser_download_url, version: String(rel.tag_name || '').replace(/^v/, ''), notes: '', meta: [mb, when].filter(Boolean).join(' · ') };
+  });
+}
+function render(d) {
+  var box = clear($('#dlbox'));
   box.append(h('img', { class: 'ico', src: '/logo.jpg', alt: '' }),
-    h('div', { class: 'info' }, h('h3', {}, 'GeMiniFm untuk Android'), h('p', { class: 'sub' }, d.version ? 'Versi ' + d.version : 'Versi terkini')),
+    h('div', { class: 'info' }, h('h3', {}, 'GeMiniFm untuk Android'), h('p', { class: 'sub' }, (d.version ? 'Versi ' + d.version : 'Versi terkini') + (d.meta ? ' · ' + d.meta : ''))),
     d.url ? h('a', { class: 'btn', href: d.url, rel: 'noopener noreferrer' }, '⬇ Muat turun APK') : h('span', { class: 'badge pending' }, 'Akan datang'));
-  $('#upd').textContent = d.url ? (d.notes || 'Muat turun versi terkini di atas untuk mengemas kini. Data akaun anda kekal.') : 'Pautan muat turun akan dipaparkan di sini sebaik sahaja tersedia.';
+  $('#upd').textContent = d.url ? (d.notes || 'Versi ini sentiasa yang terkini. App akan menawarkan kemas kini sendiri apabila ada versi baharu. Data akaun anda kekal.') : 'Pautan muat turun akan dipaparkan di sini sebaik sahaja tersedia.';
+}
+latestFromGithub().then(render).catch(function () {
+  return getSettings().then(function (st) { render(st.download || {}); });
 }).catch(function (e) { clear($('#dlbox')).append(note('err', e.message)); });
